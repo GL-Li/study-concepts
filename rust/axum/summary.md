@@ -9,7 +9,7 @@ Basics
 
 Advanced
 - WebSocket allow bidirectional real time communication between a client and a server, thus between two or more clients and a server
-- SSE: A SSE endpoint accepts a normal HTTP request and sends back a long-lived HTTP response where the body is a stream of bytes. 
+- SSE: A SSE endpoint accepts a normal HTTP request and sends back a long-lived HTTP response where the body is a stream of bytes. Browser's JavaScript API `EventSource` connects to the SSE endpoint and processes the stream.
 
 
 ## tutorial_rust_axum.html
@@ -247,3 +247,13 @@ data: tick #42
 ```
 
 Above example lists event name (tick), last evernt id (42) and event content data (tick #42). A stream is a tream of such events.
+
+### EventSource and SSE endpoint
+
+Browser's Javascript API consumes SSE and opens a long-lived HTTP connection. The server streams `text/event-stream` messages over it. The connection takes actions based on what it receives.
+```JavaScript
+const es = new EventSource("/events");
+es.onopen = fn1;
+es.onerror = fn2;
+es.addEventListener("my_event", fn3);
+```

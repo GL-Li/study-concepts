@@ -293,7 +293,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
 <button id="theme-toggle" type="button">Toggle theme</button>
 <nav aria-label="Table of contents">
 <div class="toc-title">Contents</div>
-<a href="#how-to-use">How to Use</a><a href="#what-you-learn">What You'll Learn</a><a href="#key-terms">Key terms</a><a href="#example">The Example</a><a href="#authn-vs-authz">Authentication vs authorization</a><a href="#session-identity">Session identity: a cookie is a key</a><a href="#rbac">RBAC: Role-Based Access Control</a><a href="#ownership">Ownership: authorize the object</a><a href="#how-csrf-works">CSRF: Cross-Site Request Forgery</a><a href="#synchronizer-token">Synchronizer token: proof of intent</a><a href="#double-submit">Double-submit cookie: stateless defense</a><a href="#samesite">SameSite, HttpOnly, Secure</a><a href="#xss">XSS: Cross-Site Scripting</a><a href="#api-csrf">APIs and header tokens</a><a href="#pitfalls">Common pitfalls</a><a href="#takeaways">Key Takeaways</a></nav>
+<a href="#how-to-use">1. How to Use</a><a href="#what-you-learn">2. What You'll Learn</a><a href="#key-terms">3. Key terms</a><a href="#example">4. The Example</a><a href="#authn-vs-authz">5. Authentication vs authorization</a><a href="#session-identity">6. Session identity: a cookie is a key</a><a href="#rbac">7. RBAC: Role-Based Access Control</a><a href="#ownership">8. Ownership: authorize the object</a><a href="#how-csrf-works">9. CSRF: Cross-Site Request Forgery</a><a href="#synchronizer-token">10. Synchronizer token: proof of intent</a><a href="#token-roundtrip">11. Walkthrough: GET and POST buttons</a><a href="#double-submit">12. Double-submit cookie: stateless defense</a><a href="#samesite">13. SameSite, HttpOnly, Secure</a><a href="#xss">14. XSS: Cross-Site Scripting</a><a href="#api-csrf">15. APIs and header tokens</a><a href="#pitfalls">16. Common pitfalls</a><a href="#takeaways">17. Key Takeaways</a></nav>
 </aside>
 <main>
 <header>
@@ -301,7 +301,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
 <h1>Authorization + CSRF with Axum</h1>
 <p class="lede">Authentication tells you <em>who</em> is calling. Authorization decides <em>what</em> they may do. CSRF protection proves that a state-changing request came from your page, not from an attacker's form riding the victim's cookies.</p>
 </header>
-<section id="how-to-use"><h2>How to Use</h2><p>This example is API-only, so <code>curl</code> is the whole interface. That is deliberate: the browser behaviour that makes CSRF possible (cookies attached automatically to requests for a site) is exactly what these commands reproduce.</p>
+<section id="how-to-use"><h2>1. How to Use</h2><p>This example is API-only, so <code>curl</code> is the whole interface. That is deliberate: the browser behaviour that makes CSRF possible (cookies attached automatically to requests for a site) is exactly what these commands reproduce.</p>
 <p>Create the project and add the exact dependency versions the example uses:</p><div class="codeblock"><div class="codehead"><span class="lang">bash</span><button class="copy" type="button">Copy</button></div><pre><code class="language-bash">cargo new authz_csrf --bin
 cd authz_csrf
 cargo add axum@0.8.9
@@ -351,7 +351,7 @@ admin as alice: 403
 &lt;h1&gt;Notes&lt;/h1&gt;&lt;ul&gt;&lt;li&gt;#1 alice: alice's note&lt;/li&gt;&lt;li&gt;#2 bob: &amp;lt;script&amp;gt;alert('xss')&amp;lt;/script&amp;gt;&lt;/li&gt;&lt;li&gt;#3 bob: bob's second note&lt;/li&gt;&lt;/ul&gt;
 admin as admin: 200
 admin delete: 200</code></pre></div><div class="callout"><strong>What to observe:</strong> 401 means the caller is unknown; 403 means the caller is known but the action is forbidden. Step 4 shows that a valid CSRF token proves intent, not permission: alice is allowed to submit the form, but she does not own bob's note. Step 5 shows the reverse: alice owns the note, but without the token the request is rejected. Step 7 shows the XSS defense: the seeded <code>&lt;script&gt;</code> payload is rendered as text, not executed.</div></section>
-<section id="what-you-learn"><h2>What You'll Learn</h2><ul>
+<section id="what-you-learn"><h2>2. What You'll Learn</h2><ul>
 <li>Why authentication ("who") and authorization ("what, on which object") are separate decisions, and why 401 and 403 signal different failures.</li>
 <li>Why a session cookie should be an opaque key to server-side state, not a statement of identity the client can edit.</li>
 <li>How RBAC replaces per-user permission lists with roles, and why that scales.</li>
@@ -363,7 +363,7 @@ admin delete: 200</code></pre></div><div class="callout"><strong>What to observe
 <li>Why XSS is a different trust failure that can read the CSRF token and defeat it.</li>
 <li>Why safe methods and correct status codes are part of the security model.</li>
 </ul></section>
-<section id="key-terms"><h2>Key terms</h2><p>Four acronyms carry the whole tutorial. Here is the short version before the requests make them concrete.</p>
+<section id="key-terms"><h2>3. Key terms</h2><p>Four acronyms carry the whole tutorial. Here is the short version before the requests make them concrete.</p>
 <dl class="terms">
 <dt>CSRF &mdash; Cross-Site Request Forgery</dt>
 <dd>An attack that makes a logged-in user's browser send a state-changing request to a site the user trusts, without the user's intent. The browser attaches the user's cookies automatically, so the request looks authenticated; the attacker never needs to read the response.</dd>
@@ -374,7 +374,7 @@ admin delete: 200</code></pre></div><div class="callout"><strong>What to observe
 <dt>IDOR &mdash; Insecure Direct Object Reference</dt>
 <dd>An authorization bug where changing an identifier in a request (for example <code>/notes/1</code> to <code>/notes/2</code>) gives access to an object the user does not own. Per-object ownership checks prevent it.</dd>
 </dl></section>
-<section id="example"><h2>The Example</h2><p>The program is a tiny notes service. It seeds three notes, keeps sessions and notes in memory, and exposes four endpoints: login, list notes, delete a note, and an admin page. Every line that is not needed to make authorization, CSRF, or XSS observable has been removed.</p>
+<section id="example"><h2>4. The Example</h2><p>The program is a tiny notes service. It seeds three notes, keeps sessions and notes in memory, and exposes four endpoints: login, list notes, delete a note, and an admin page. Every line that is not needed to make authorization, CSRF, or XSS observable has been removed.</p>
 <p>The dependency manifest produced by the <code>cargo add</code> commands:</p><div class="codeblock"><div class="codehead"><span class="lang">toml</span><span class="snippet-label">Cargo.toml</span><button class="copy" type="button">Copy</button></div><pre><code class="language-toml">[package]
 name = "authz_csrf"
 version = "0.1.0"
@@ -660,7 +660,7 @@ async fn main() {
 }
 </code></pre></div><div class="callout"><strong>Why no HTML pages?</strong> A browser form would submit the same fields and the browser would attach the same cookies. Removing the page code keeps the example small while leaving the security mechanics unchanged. A real page would put the token in a hidden <code>&lt;input&gt;</code>; here <code>curl</code> reads it from the readable <code>csrf</code> cookie and sends it in the form body.</div>
 <div class="callout"><strong>Why note #2 contains a script tag?</strong> It is a deliberately unsafe note body. Listing notes as an admin shows it escaped, which makes the XSS defense observable without adding a "create note" endpoint.</div></section>
-<section id="authn-vs-authz"><h2>Authentication vs authorization</h2><p class="why"><strong>Why it matters:</strong> They answer different questions, and mixing them up creates both security holes and misleading status codes.</p><p>Authentication answers "who is calling?". Authorization answers "may this caller do this, to this object?". A request can pass the first and still fail the second.</p>
+<section id="authn-vs-authz"><h2>5. Authentication vs authorization</h2><p class="why"><strong>Why it matters:</strong> They answer different questions, and mixing them up creates both security holes and misleading status codes.</p><p>Authentication answers "who is calling?". Authorization answers "may this caller do this, to this object?". A request can pass the first and still fail the second.</p>
 <table>
 <thead><tr><th>Question</th><th>Failure</th><th>Status</th><th>Example</th></tr></thead>
 <tbody>
@@ -718,7 +718,7 @@ async fn main() {
 <li><strong>Authentication is a prerequisite, not a permission.</strong> Proving a request comes from alice says nothing about whether alice may touch a particular note.</li>
 <li><strong>Status codes are part of the API.</strong> Clients and proxies act on them, so they should reflect the real reason a request failed.</li>
 </ul></section>
-<section id="session-identity"><h2>Session identity: a cookie is a key</h2><p class="why"><strong>Why it matters:</strong> If the client can promote itself by editing a cookie, every later authorization check is built on sand.</p><p>The session cookie should carry an opaque random id. The server maps that id to a session record containing the username, role, and CSRF token. The client's only power is to present the key.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">src/main.rs:78–103</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">impl FromRequestParts&lt;AppState&gt; for CurrentUser {
+<section id="session-identity"><h2>6. Session identity: a cookie is a key</h2><p class="why"><strong>Why it matters:</strong> If the client can promote itself by editing a cookie, every later authorization check is built on sand.</p><p>The session cookie should carry an opaque random id. The server maps that id to a session record containing the username, role, and CSRF token. The client's only power is to present the key.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">src/main.rs:78–103</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">impl FromRequestParts&lt;AppState&gt; for CurrentUser {
     type Rejection = Response;
 
     async fn from_request_parts(
@@ -749,7 +749,7 @@ async fn main() {
 <li><strong>Typed gate:</strong> a handler that takes a <code>CurrentUser</code> cannot accidentally run unauthenticated; the type makes the check hard to forget.</li>
 <li><strong>New session per login:</strong> logging in issues a fresh id and token, so an old session cannot be reused or fixed.</li>
 </ul></section>
-<section id="rbac"><h2>RBAC: Role-Based Access Control</h2><p class="why"><strong>Why it matters:</strong> Roles let you describe who may do a kind of action once, instead of repeating permission lists for every user and route.</p><p><strong>RBAC (Role-Based Access Control)</strong> groups permissions into roles such as <code>user</code> and <code>admin</code>, then assigns roles to users. The code asks "does this user's role grant this action?" rather than "is this user alice?".</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">src/main.rs:107–123</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">struct AdminUser(CurrentUser);
+<section id="rbac"><h2>7. RBAC: Role-Based Access Control</h2><p class="why"><strong>Why it matters:</strong> Roles let you describe who may do a kind of action once, instead of repeating permission lists for every user and route.</p><p><strong>RBAC (Role-Based Access Control)</strong> groups permissions into roles such as <code>user</code> and <code>admin</code>, then assigns roles to users. The code asks "does this user's role grant this action?" rather than "is this user alice?".</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">src/main.rs:107–123</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">struct AdminUser(CurrentUser);
 
 impl FromRequestParts&lt;AppState&gt; for AdminUser {
     type Rejection = Response;
@@ -771,7 +771,7 @@ impl FromRequestParts&lt;AppState&gt; for AdminUser {
 <li><strong>Hard to bypass accidentally:</strong> the admin handler takes an <code>AdminUser</code>, so a plain authenticated user cannot satisfy its signature.</li>
 <li><strong>Keep roles few:</strong> a small set of roles is easier to reason about than a per-user permission matrix.</li>
 </ul></section>
-<section id="ownership"><h2>Ownership: authorize the object</h2><p class="why"><strong>Why it matters:</strong> Authentication and roles are about the caller; ownership is about the specific object being touched.</p><p>This is where IDOR (insecure direct object reference) lives. An authenticated user changes <code>/notes/1/delete</code> to <code>/notes/2/delete</code> and, if the server only checked "are you logged in?", deletes someone else's note. The check must load the note and compare its stored owner.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">src/main.rs:221–243</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">async fn delete_note(
+<section id="ownership"><h2>8. Ownership: authorize the object</h2><p class="why"><strong>Why it matters:</strong> Authentication and roles are about the caller; ownership is about the specific object being touched.</p><p>This is where IDOR (insecure direct object reference) lives. An authenticated user changes <code>/notes/1/delete</code> to <code>/notes/2/delete</code> and, if the server only checked "are you logged in?", deletes someone else's note. The check must load the note and compare its stored owner.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">src/main.rs:221–243</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">async fn delete_note(
     user: CurrentUser,
     State(state): State&lt;AppState&gt;,
     Path(id): Path&lt;u64&gt;,
@@ -805,7 +805,7 @@ impl FromRequestParts&lt;AppState&gt; for AdminUser {
 <li><strong>Filter reads too:</strong> alice's list must not contain bob's notes; hiding data and denying access are separate checks.</li>
 <li><strong>403 vs 404:</strong> 403 confirms the object exists; 404 hides that fact. Choose deliberately and stay consistent.</li>
 </ul></section>
-<section id="how-csrf-works"><h2>CSRF: Cross-Site Request Forgery</h2><p class="why"><strong>Why it matters:</strong> A request can be fully authenticated and still not be something the user intended; CSRF is the gap between those two facts.</p><p><strong>CSRF (Cross-Site Request Forgery)</strong> makes a logged-in user's browser send a state-changing request to a site the user trusts, without the user's intent. The browser attaches the user's cookies automatically, so the request is genuinely authenticated. The attacker does not need to read the response, only to cause the side effect.</p>
+<section id="how-csrf-works"><h2>9. CSRF: Cross-Site Request Forgery</h2><p class="why"><strong>Why it matters:</strong> A request can be fully authenticated and still not be something the user intended; CSRF is the gap between those two facts.</p><p><strong>CSRF (Cross-Site Request Forgery)</strong> makes a logged-in user's browser send a state-changing request to a site the user trusts, without the user's intent. The browser attaches the user's cookies automatically, so the request is genuinely authenticated. The attacker does not need to read the response, only to cause the side effect.</p>
 <p>The browser chooses cookies by destination, not by who started the request. If the victim is logged in and an attacker's page auto-submits a form to <code>/notes/2/delete</code>, the browser sends the victim's <code>sid</code> cookie with it.</p><figure>
 <svg viewBox="0 0 900 360" role="img" aria-label="Sequence diagram: the victim visits evil.com, which returns a hidden auto-submitting form; the browser posts to bank.com with the victim's cookies, and bank.com performs the action.">
 <defs>
@@ -853,7 +853,7 @@ impl FromRequestParts&lt;AppState&gt; for AdminUser {
 <li><strong>Only state-changing requests need the check:</strong> GET must stay safe and idempotent. If <code>GET /notes/2/delete</code> deleted a note, an <code>&lt;img&gt;</code> tag would be enough to trigger it.</li>
 <li><strong>The cookie is the delivery vehicle:</strong> <code>sid</code> is what gets attached automatically; the readable <code>csrf</code> cookie is only a way to hand the token to the page or client.</li>
 </ul></section>
-<section id="synchronizer-token"><h2>Synchronizer token: proof of intent</h2><p class="why"><strong>Why it matters:</strong> If the page and the server share a per-session secret that the attacker cannot read, echoing that secret becomes evidence that the user's page sent the request.</p><p>A synchronizer token is generated at login, stored in the session, and echoed by every state-changing request. The attacker can send any field they like, but they cannot guess or read the secret. The server compares the submitted value with its own copy.</p><figure>
+<section id="synchronizer-token"><h2>10. Synchronizer token: proof of intent</h2><p class="why"><strong>Why it matters:</strong> If the page and the server share a per-session secret that the attacker cannot read, echoing that secret becomes evidence that the user's page sent the request.</p><p>A synchronizer token is generated at login, stored in the session, and echoed by every state-changing request. The attacker can send any field they like, but they cannot guess or read the secret. The server compares the submitted value with its own copy.</p><figure>
 <svg viewBox="0 0 900 300" role="img" aria-label="Token exchange: the server stores the CSRF token in the session and renders it into the page; the browser submits it with the form; the server compares it to the stored value.">
 <defs>
 <marker id="arrow-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -919,7 +919,27 @@ impl FromRequestParts&lt;AppState&gt; for AdminUser {
 <li><strong>Constant-time comparison:</strong> avoids leaking how many leading bytes matched. The fix is cheap, so use it.</li>
 </ul>
 <div class="callout"><strong>A missing token should be a deliberate rejection.</strong> If the body schema treats the token as required, a request with no token can fail as malformed (422) before your authorization logic runs. Parse it leniently, then reject it explicitly in the check (403), so the status code reflects the security decision.</div></section>
-<section id="double-submit"><h2>Double-submit cookie: stateless defense</h2><p class="why"><strong>Why it matters:</strong> If you cannot store a token per session, you can still compare something the browser has with something the page sends.</p><p>The double-submit pattern puts a random value in a readable cookie and requires the page to echo it in a form field or header. The server compares the two and needs no session store. The example above does <em>not</em> use this pattern; it compares against the session instead.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">variant (not in the example)</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">async fn double_submit_ok(jar: &amp;CookieJar, submitted: &amp;str) -&gt; bool {
+<section id="token-roundtrip"><h2>11. Walkthrough: a page with a GET button and a POST button</h2><p class="why"><strong>Why it matters:</strong> The token only protects you if the browser has it on <em>your</em> page and sends it back in a way an attacker cannot reproduce.</p><p>Picture the flow after login: the server hands the browser a page with two buttons, and the user clicks one. The GET button and the POST button are not treated the same way.</p>
+<table>
+<thead><tr><th>Button</th><th>Method</th><th>Token needed?</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Fetch a report</td><td>GET</td><td>No</td><td>GET must be safe and change nothing, so a token would add no protection.</td></tr>
+<tr><td>Create a note</td><td>POST</td><td>Yes</td><td>It changes state, so the server must prove the user's page sent it.</td></tr>
+</tbody>
+</table>
+<h3>Where the POST button's token comes from</h3>
+<p>This depends on how the page is produced, not on the button itself:</p>
+<ul>
+<li><strong>Server-rendered page.</strong> The server writes the token into the HTML it generates for that request, e.g. <code>&lt;input type="hidden" name="csrf" value="a1b2..."&gt;</code>. The browser parses that HTML into the form, so <strong>the token is already in the DOM when the user sees the page</strong>. The server never reaches into the client; it only sends markup.</li>
+<li><strong>Static HTML file.</strong> If the server sends the same file to everyone, it cannot embed a per-session value and must not rewrite the file per request. The page's own JavaScript has to fill the token in at runtime, for example by reading a readable <code>csrf</code> cookie or calling <code>GET /csrf</code> and setting the hidden field or a header.</li>
+<li><strong>Single-page app.</strong> The initial HTML predates the session, so the client fetches the token after login, keeps it in JS state, and attaches it to requests itself.</li>
+</ul>
+<h3>What the browser does automatically</h3>
+<p>When the user clicks the POST button, the browser submits <em>that form</em> and serializes its fields, including hidden inputs, into the body as <code>csrf=a1b2...</code>. That is the whole "automatic" part. For a normal form the browser does the copying; for <code>fetch</code>/AJAX, your JavaScript must copy the value itself. Cookies are attached automatically by destination, but the server still compares the submitted token against its session copy.</p>
+<div class="callout"><strong>One-sentence version.</strong> A GET button needs no token; a POST button needs one that is either embedded by the server when it renders the page, or inserted by the page's JavaScript when the file is static — and the browser only auto-includes it because it is a field of the form being submitted.</div>
+<p><strong>Why the attacker still loses.</strong> The attacker's page can make the victim's browser send the session cookie, but it cannot read the token for your origin (same-origin policy, plus <code>HttpOnly</code> on <code>sid</code>), so it cannot put a matching value in the POST body. <code>SameSite=Strict</code> is an extra layer.</p>
+<p>This tutorial is API-only, so it uses the readable-cookie variant: there is no page, and <code>curl</code> copies the token into the body the way a page's script would.</p></section>
+<section id="double-submit"><h2>12. Double-submit cookie: stateless defense</h2><p class="why"><strong>Why it matters:</strong> If you cannot store a token per session, you can still compare something the browser has with something the page sends.</p><p>The double-submit pattern puts a random value in a readable cookie and requires the page to echo it in a form field or header. The server compares the two and needs no session store. The example above does <em>not</em> use this pattern; it compares against the session instead.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">variant (not in the example)</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">async fn double_submit_ok(jar: &amp;CookieJar, submitted: &amp;str) -&gt; bool {
     match jar.get("csrf") {
         Some(cookie) =&gt; token_ok(cookie.value(), submitted),
         None =&gt; false,
@@ -938,7 +958,7 @@ impl FromRequestParts&lt;AppState&gt; for AdminUser {
 <li><strong>Trusts the cookie channel:</strong> subdomain cookie injection and sloppy cookie scoping are the weak points.</li>
 <li><strong>Harden it:</strong> use a <code>__Host-</code> cookie prefix, HTTPS, an explicit path, and rotation. Prefer the synchronizer when you already have sessions.</li>
 </ul></section>
-<section id="samesite"><h2>SameSite, HttpOnly, Secure</h2><p class="why"><strong>Why it matters:</strong> Cookie attributes reduce how a cookie can leak or travel, but none of them proves who initiated a request.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">src/main.rs:183–192</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">    // The session cookie is hidden from JavaScript; the CSRF token is readable.
+<section id="samesite"><h2>13. SameSite, HttpOnly, Secure</h2><p class="why"><strong>Why it matters:</strong> Cookie attributes reduce how a cookie can leak or travel, but none of them proves who initiated a request.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">src/main.rs:183–192</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">    // The session cookie is hidden from JavaScript; the CSRF token is readable.
     let sid_cookie = Cookie::build(("sid", sid))
 <mark>        .http_only(true)</mark>
 <mark>        .same_site(SameSite::Strict)</mark>
@@ -962,7 +982,7 @@ impl FromRequestParts&lt;AppState&gt; for AdminUser {
 <li><strong>Same-site is not same-origin:</strong> "site" is usually the registrable domain, while "origin" is scheme + host + port. Two subdomains are same-site but different origins.</li>
 <li><strong>Defense in depth:</strong> use <code>SameSite</code>, a CSRF token, CORS rules, and output encoding together. Each covers a gap the others miss.</li>
 </ul></section>
-<section id="xss"><h2>XSS: Cross-Site Scripting</h2><p class="why"><strong>Why it matters:</strong> CSRF assumes the attacker cannot read your page; XSS breaks that assumption by letting the attacker run code on your origin.</p><p><strong>XSS (Cross-Site Scripting)</strong> is an injection attack where untrusted text becomes executable code (usually JavaScript) in another user's browser, under your site's origin. It comes in reflected, stored, and DOM-based forms. XSS can read the CSRF token from the DOM or the readable cookie, call authenticated endpoints directly, and exfiltrate data.</p>
+<section id="xss"><h2>14. XSS: Cross-Site Scripting</h2><p class="why"><strong>Why it matters:</strong> CSRF assumes the attacker cannot read your page; XSS breaks that assumption by letting the attacker run code on your origin.</p><p><strong>XSS (Cross-Site Scripting)</strong> is an injection attack where untrusted text becomes executable code (usually JavaScript) in another user's browser, under your site's origin. It comes in reflected, stored, and DOM-based forms. XSS can read the CSRF token from the DOM or the readable cookie, call authenticated endpoints directly, and exfiltrate data.</p>
 <p>CSRF and XSS are complementary threats: CSRF abuses the browser's automatic attachment of credentials, while XSS abuses the browser's execution of code your site served. A CSRF token is not an XSS defense.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">src/main.rs:249–255</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">// XSS: user text must be escaped before it becomes HTML.
 fn escape(s: &amp;str) -&gt; String {
 <mark>    s.replace('&amp;', "&amp;amp;")</mark>
@@ -985,7 +1005,7 @@ fn escape(s: &amp;str) -&gt; String {
 <li><strong>HttpOnly limits theft, not action:</strong> an XSS payload cannot read the session cookie, but it can still call your endpoints with the browser's cookies attached.</li>
 <li><strong>Add a Content-Security-Policy</strong> as another layer; it reduces the impact of an injection bug but does not replace correct output encoding.</li>
 </ul></section>
-<section id="api-csrf"><h2>APIs and header tokens</h2><p class="why"><strong>Why it matters:</strong> The defense is the same; only the delivery changes when the client is a script instead of a form.</p><p>SPAs and mobile clients often send JSON rather than forms. They can send the same token in an <code>X-CSRF-Token</code> header. A custom header cannot be set by a cross-site HTML form and it triggers a CORS preflight, so the attacker's origin must be explicitly allowed.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">variant (not in the example)</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">use axum::http::HeaderMap;
+<section id="api-csrf"><h2>15. APIs and header tokens</h2><p class="why"><strong>Why it matters:</strong> The defense is the same; only the delivery changes when the client is a script instead of a form.</p><p>SPAs and mobile clients often send JSON rather than forms. They can send the same token in an <code>X-CSRF-Token</code> header. A custom header cannot be set by a cross-site HTML form and it triggers a CORS preflight, so the attacker's origin must be explicitly allowed.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">variant (not in the example)</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">use axum::http::HeaderMap;
 
 fn token_from_header(headers: &amp;HeaderMap, expected: &amp;str) -&gt; bool {
     headers
@@ -998,7 +1018,7 @@ fn token_from_header(headers: &amp;HeaderMap, expected: &amp;str) -&gt; bool {
 <li><strong>CORS is not CSRF protection:</strong> an overly permissive <code>Access-Control-Allow-Origin</code> with credentials can undo the benefit. Allowlist origins; never combine <code>*</code> with credentials.</li>
 <li><strong>Keep tokens out of URLs:</strong> query strings leak into logs, browser history, and <code>Referer</code> headers.</li>
 </ul></section>
-<section id="pitfalls"><h2>Common pitfalls</h2><ul>
+<section id="pitfalls"><h2>16. Common pitfalls</h2><ul>
 <li><strong>"A logged-in request is a user-intended request."</strong> CSRF exists precisely because the first does not imply the second.</li>
 <li><strong>"Authentication implies authorization."</strong> Knowing the caller says nothing about what they may do or which objects they may touch.</li>
 <li><strong>"If the UI hides it, the server is protected."</strong> Hiding a button is not a security control; the endpoint must enforce the rule.</li>
@@ -1013,7 +1033,7 @@ fn token_from_header(headers: &amp;HeaderMap, expected: &amp;str) -&gt; bool {
 <li><strong>"One global CSRF token is fine."</strong> A token shared by all users is effectively public. Use one per session.</li>
 <li><strong>"Login is not state-changing, so it needs no protection."</strong> Login CSRF can log a victim into the attacker's account.</li>
 </ul></section>
-<section id="takeaways"><h2>Key Takeaways</h2><p>Authentication, roles, and ownership answer three different questions, and a request can pass the first and still fail the others. CSRF is not an authentication failure: it is the browser attaching a valid credential to a request the user did not intend, so a per-session token the attacker cannot read is what proves intent. XSS is the exception that breaks that proof, which is why output encoding and CSRF defense must be deployed together.</p></section>
+<section id="takeaways"><h2>17. Key Takeaways</h2><p>Authentication, roles, and ownership answer three different questions, and a request can pass the first and still fail the others. CSRF is not an authentication failure: it is the browser attaching a valid credential to a request the user did not intend, so a per-session token the attacker cannot read is what proves intent. XSS is the exception that breaks that proof, which is why output encoding and CSRF defense must be deployed together.</p></section>
 </main>
 </div>
 <script>
