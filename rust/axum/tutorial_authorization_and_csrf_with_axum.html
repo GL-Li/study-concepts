@@ -301,7 +301,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
 <h1>Authorization + CSRF with Axum</h1>
 <p class="lede">Authentication tells you <em>who</em> is calling. Authorization decides <em>what</em> they may do. CSRF protection proves that a state-changing request came from your page, not from an attacker's form riding the victim's cookies.</p>
 </header>
-<section id="how-to-use"><h2>1. How to Use</h2><p>This example is API-only, so <code>curl</code> is the whole interface. That is deliberate: the browser behaviour that makes CSRF possible (cookies attached automatically to requests for a site) is exactly what these commands reproduce.</p>
+<section id="how-to-use"><h2>1. How to Use</h2><p>The same program serves two callers: a small browser UI and a plain-text API for <code>curl</code>. When a request advertises <code>Accept: text/html</code>, the handlers render a page; otherwise they return the short text response the <code>curl</code> steps below expect. Both paths run the same authentication, authorization, and CSRF checks.</p>
 <p>Create the project and add the exact dependency versions the example uses:</p><div class="codeblock"><div class="codehead"><span class="lang">bash</span><button class="copy" type="button">Copy</button></div><pre><code class="language-bash">cargo new authz_csrf --bin
 cd authz_csrf
 cargo add axum@0.8.9
@@ -350,7 +350,17 @@ no token: 403
 admin as alice: 403
 &lt;h1&gt;Notes&lt;/h1&gt;&lt;ul&gt;&lt;li&gt;#1 alice: alice's note&lt;/li&gt;&lt;li&gt;#2 bob: &amp;lt;script&amp;gt;alert('xss')&amp;lt;/script&amp;gt;&lt;/li&gt;&lt;li&gt;#3 bob: bob's second note&lt;/li&gt;&lt;/ul&gt;
 admin as admin: 200
-admin delete: 200</code></pre></div><div class="callout"><strong>What to observe:</strong> 401 means the caller is unknown; 403 means the caller is known but the action is forbidden. Step 4 shows that a valid CSRF token proves intent, not permission: alice is allowed to submit the form, but she does not own bob's note. Step 5 shows the reverse: alice owns the note, but without the token the request is rejected. Step 7 shows the XSS defense: the seeded <code>&lt;script&gt;</code> payload is rendered as text, not executed.</div></section>
+admin delete: 200</code></pre></div><div class="callout"><strong>What to observe:</strong> 401 means the caller is unknown; 403 means the caller is known but the action is forbidden. Step 4 shows that a valid CSRF token proves intent, not permission: alice is allowed to submit the form, but she does not own bob's note. Step 5 shows the reverse: alice owns the note, but without the token the request is rejected. Step 7 shows the XSS defense: the seeded <code>&lt;script&gt;</code> payload is rendered as text, not executed.</div>
+<h3>Try it in a browser</h3>
+<p>Open <code>http://127.0.0.1:3000/</code> and use the same accounts. The pages are rendered by the handlers, so the checks you just saw with <code>curl</code> now have a UI:</p>
+<ol>
+<li><strong>Log in as <code>alice</code>.</strong> The browser is redirected to <code>/notes</code>, which lists only note #1. The admin link is absent, because <code>notes</code> filters by ownership before rendering.</li>
+<li><strong>Click <em>delete</em> on note #1.</strong> The form carries a hidden <code>csrf</code> input rendered from <code>Session.csrf</code>; the browser submits it automatically. On success the server redirects back to <code>/notes</code> with the note gone.</li>
+<li><strong>Change the delete form's action to <code>/notes/2/delete</code></strong> in the browser's developer tools and submit it. The token is valid, but the note belongs to bob, so the ownership check returns <code>403 not your note</code>. This is the IDOR check from section 8, now visible in the UI.</li>
+<li><strong>Visit <code>/admin</code> as alice.</strong> <code>AdminUser</code> rejects her with <code>403 admin only</code>; the handler never runs.</li>
+<li><strong>Log in as <code>admin</code>.</strong> The notes page lists every owner's notes, the <code>&lt;script&gt;</code> note renders as text, and the admin link opens the panel. Deleting bob's note succeeds because of the explicit admin override.</li>
+</ol>
+<div class="callout"><strong>Same code, two presentations.</strong> The browser and <code>curl</code> do not take different paths through authorization or CSRF. The only branch is the presentation layer (<code>wants_html</code>); every security decision comes from the same extractors and functions.</div></section>
 <section id="what-you-learn"><h2>2. What You'll Learn</h2><ul>
 <li>Why authentication ("who") and authorization ("what, on which object") are separate decisions, and why 401 and 403 signal different failures.</li>
 <li>Why a session cookie should be an opaque key to server-side state, not a statement of identity the client can edit.</li>
@@ -374,7 +384,7 @@ admin delete: 200</code></pre></div><div class="callout"><strong>What to observe
 <dt>IDOR &mdash; Insecure Direct Object Reference</dt>
 <dd>An authorization bug where changing an identifier in a request (for example <code>/notes/1</code> to <code>/notes/2</code>) gives access to an object the user does not own. Per-object ownership checks prevent it.</dd>
 </dl></section>
-<section id="example"><h2>4. The Example</h2><p>The program is a tiny notes service. It seeds three notes, keeps sessions and notes in memory, and exposes four endpoints: login, list notes, delete a note, and an admin page. Every line that is not needed to make authorization, CSRF, or XSS observable has been removed.</p>
+<section id="example"><h2>4. The Example</h2><p>The program is a tiny notes service. It seeds three notes, keeps sessions and notes in memory, and exposes five routes: a login page, login, list notes, delete a note, and an admin page. The same handlers serve a browser (HTML) and <code>curl</code> (plain text); every line that is not needed to make authorization, CSRF, or XSS observable has been removed.</p>
 <p>The dependency manifest produced by the <code>cargo add</code> commands:</p><div class="codeblock"><div class="codehead"><span class="lang">toml</span><span class="snippet-label">Cargo.toml</span><button class="copy" type="button">Copy</button></div><pre><code class="language-toml">[package]
 name = "authz_csrf"
 version = "0.1.0"
@@ -386,12 +396,46 @@ axum-extra = { version = "0.12.6", features = ["cookie"] }
 serde = { version = "1.0.229", features = ["derive"] }
 tokio = { version = "1.54.1", features = ["full"] }
 uuid = { version = "1.29.3", features = ["v4"] }
+</code></pre></div><p>The HTML lives in two files: <code>templates/index.html</code> (the login page) and <code>templates/layout.html</code> (the shared page chrome, with <code>{{title}}</code> and <code>{{content}}</code> placeholders). <code>include_str!</code> compiles them into the binary, so editing the HTML is just editing these files and rebuilding:</p><div class="codeblock"><div class="codehead"><span class="lang">html</span><span class="snippet-label">templates/index.html</span><button class="copy" type="button">Copy</button></div><pre><code class="language-html">&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;Login&lt;/title&gt;
+&lt;style&gt;body { font: 16px/1.5 system-ui, sans-serif; max-width: 30rem; margin: 2rem auto; padding: 0 1rem; }&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;h1&gt;Login&lt;/h1&gt;
+&lt;form method="post" action="/login"&gt;
+&lt;label&gt;Username &lt;input name="username" autocomplete="username"&gt;&lt;/label&gt;
+&lt;button type="submit"&gt;Log in&lt;/button&gt;
+&lt;/form&gt;
+&lt;p&gt;Try &lt;code&gt;alice&lt;/code&gt;, &lt;code&gt;bob&lt;/code&gt;, or &lt;code&gt;admin&lt;/code&gt;.&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</code></pre></div><div class="codeblock"><div class="codehead"><span class="lang">html</span><span class="snippet-label">templates/layout.html</span><button class="copy" type="button">Copy</button></div><pre><code class="language-html">&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;{{title}}&lt;/title&gt;
+&lt;style&gt;
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+nav a { margin-right: 1rem; }
+li { margin: .4rem 0; }
+form.inline { display: inline; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;nav&gt;&lt;a href="/"&gt;login&lt;/a&gt;&lt;a href="/notes"&gt;notes&lt;/a&gt;&lt;a href="/admin"&gt;admin&lt;/a&gt;&lt;/nav&gt;
+&lt;h1&gt;{{title}}&lt;/h1&gt;
+{{content}}
+&lt;/body&gt;
+&lt;/html&gt;
 </code></pre></div><p>The complete <code>src/main.rs</code>:</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">src/main.rs (complete)</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">use std::{collections::HashMap, sync::Arc};
 
 use axum::{
     extract::{Form, FromRequestParts, Path, State},
-    http::{request::Parts, StatusCode},
-    response::{Html, IntoResponse, Response},
+    http::{header::ACCEPT, request::Parts, HeaderMap, StatusCode},
+    response::{Html, IntoResponse, Redirect, Response},
     routing::{get, post},
     Router,
 };
@@ -544,13 +588,39 @@ struct DeleteForm {
     csrf: String,
 }
 
+// ---------- minimal web UI ----------
+
+// Browsers send `Accept: text/html`; curl sends `*/*` by default.
+fn wants_html(headers: &amp;HeaderMap) -&gt; bool {
+    headers
+        .get(ACCEPT)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.contains("text/html"))
+}
+
+// The HTML lives in files so it can be edited without touching Rust string syntax.
+const INDEX_HTML: &amp;str = include_str!("../templates/index.html");
+const LAYOUT_HTML: &amp;str = include_str!("../templates/layout.html");
+
+// `layout.html` has two placeholders: the title and the page body.
+fn page(title: &amp;str, body: &amp;str) -&gt; String {
+    LAYOUT_HTML
+        .replace("{{title}}", title)
+        .replace("{{content}}", body)
+}
+
 // ---------- handlers ----------
+
+async fn login_page() -&gt; Html&lt;&amp;'static str&gt; {
+    Html(INDEX_HTML)
+}
 
 async fn login(
     State(state): State&lt;AppState&gt;,
+    headers: HeaderMap,
     jar: CookieJar,
     Form(form): Form&lt;LoginForm&gt;,
-) -&gt; Result&lt;(CookieJar, String), Response&gt; {
+) -&gt; Result&lt;Response, Response&gt; {
     let role = match form.username.as_str() {
         "admin" =&gt; Role::Admin,
         "alice" | "bob" =&gt; Role::User,
@@ -578,14 +648,22 @@ async fn login(
         .same_site(SameSite::Strict)
         .path("/")
         .build();
+    let jar = jar.add(sid_cookie).add(csrf_cookie);
 
-    Ok((
-        jar.add(sid_cookie).add(csrf_cookie),
-        format!("logged in as {}\n", form.username),
-    ))
+    if wants_html(&amp;headers) {
+        // A browser form: send it to the page it just unlocked.
+        Ok((jar, Redirect::to("/notes")).into_response())
+    } else {
+        // curl and other API clients keep the plain-text response.
+        Ok((jar, format!("logged in as {}\n", form.username)).into_response())
+    }
 }
 
-async fn notes(user: CurrentUser, State(state): State&lt;AppState&gt;) -&gt; Html&lt;String&gt; {
+async fn notes(
+    user: CurrentUser,
+    State(state): State&lt;AppState&gt;,
+    headers: HeaderMap,
+) -&gt; Html&lt;String&gt; {
     let notes = state.notes.read().await;
     let mut visible: Vec&lt;(&amp;u64, &amp;Note)&gt; = notes
         .iter()
@@ -593,25 +671,53 @@ async fn notes(user: CurrentUser, State(state): State&lt;AppState&gt;) -&gt; Htm
         .collect();
     visible.sort_by_key(|(id, _)| **id);
 
-    let mut out = String::from("&lt;h1&gt;Notes&lt;/h1&gt;&lt;ul&gt;");
+    if !wants_html(&amp;headers) {
+        let mut out = String::from("&lt;h1&gt;Notes&lt;/h1&gt;&lt;ul&gt;");
+        for (id, note) in visible {
+            out.push_str(&amp;format!(
+                "&lt;li&gt;#{} {}: {}&lt;/li&gt;",
+                id,
+                escape(&amp;note.owner),
+                escape(&amp;note.body)
+            ));
+        }
+        out.push_str("&lt;/ul&gt;\n");
+        return Html(out);
+    }
+
+    let mut items = String::new();
     for (id, note) in visible {
-        out.push_str(&amp;format!(
-            "&lt;li&gt;#{} {}: {}&lt;/li&gt;",
-            id,
-            escape(&amp;note.owner),
-            escape(&amp;note.body)
+        items.push_str(&amp;format!(
+            r#"&lt;li&gt;#{id} &lt;strong&gt;{owner}&lt;/strong&gt;: {body}
+&lt;form class="inline" method="post" action="/notes/{id}/delete"&gt;
+&lt;input type="hidden" name="csrf" value="{csrf}"&gt;
+&lt;button type="submit"&gt;delete&lt;/button&gt;
+&lt;/form&gt;&lt;/li&gt;
+"#,
+            owner = escape(&amp;note.owner),
+            body = escape(&amp;note.body),
+            csrf = escape(&amp;user.csrf),
         ));
     }
-    out.push_str("&lt;/ul&gt;\n");
-    Html(out)
+    let admin_link = if user.role == Role::Admin {
+        "&lt;p&gt;&lt;a href=\"/admin\"&gt;Admin panel (admin only)&lt;/a&gt;&lt;/p&gt;"
+    } else {
+        ""
+    };
+    let body = format!(
+        "&lt;p&gt;Signed in as &lt;strong&gt;{}&lt;/strong&gt;.&lt;/p&gt;{admin_link}&lt;ul&gt;{items}&lt;/ul&gt;",
+        escape(&amp;user.username)
+    );
+    Html(page("Notes", &amp;body))
 }
 
 async fn delete_note(
     user: CurrentUser,
     State(state): State&lt;AppState&gt;,
     Path(id): Path&lt;u64&gt;,
+    headers: HeaderMap,
     Form(form): Form&lt;DeleteForm&gt;,
-) -&gt; Result&lt;&amp;'static str, Response&gt; {
+) -&gt; Result&lt;Response, Response&gt; {
     // CSRF proves the request came from the user's page; it does not grant permission.
     csrf_ok(&amp;user, &amp;form.csrf)?;
 
@@ -627,11 +733,25 @@ async fn delete_note(
     }
 
     notes.remove(&amp;id);
-    Ok("deleted\n")
+
+    if wants_html(&amp;headers) {
+        Ok(Redirect::to("/notes").into_response())
+    } else {
+        Ok("deleted\n".into_response())
+    }
 }
 
-async fn admin(AdminUser(user): AdminUser) -&gt; String {
-    format!("admin panel for {}\n", user.username)
+async fn admin(AdminUser(user): AdminUser, headers: HeaderMap) -&gt; Response {
+    if wants_html(&amp;headers) {
+        let body = format!(
+            "&lt;p&gt;Welcome, &lt;strong&gt;{}&lt;/strong&gt;. Only admins get this far.&lt;/p&gt;\
+             &lt;p&gt;&lt;a href=\"/notes\"&gt;Back to notes&lt;/a&gt;&lt;/p&gt;",
+            escape(&amp;user.username)
+        );
+        Html(page("Admin panel", &amp;body)).into_response()
+    } else {
+        format!("admin panel for {}\n", user.username).into_response()
+    }
 }
 
 // XSS: user text must be escaped before it becomes HTML.
@@ -646,6 +766,7 @@ fn escape(s: &amp;str) -&gt; String {
 async fn main() {
     let state = AppState::new();
     let app = Router::new()
+        .route("/", get(login_page))
         .route("/login", post(login))
         .route("/notes", get(notes))
         .route("/notes/{id}/delete", post(delete_note))
@@ -658,7 +779,7 @@ async fn main() {
     println!("listening on http://127.0.0.1:3000");
     axum::serve(listener, app).await.unwrap();
 }
-</code></pre></div><div class="callout"><strong>Why no HTML pages?</strong> A browser form would submit the same fields and the browser would attach the same cookies. Removing the page code keeps the example small while leaving the security mechanics unchanged. A real page would put the token in a hidden <code>&lt;input&gt;</code>; here <code>curl</code> reads it from the readable <code>csrf</code> cookie and sends it in the form body.</div>
+</code></pre></div><div class="callout"><strong>Why both a page and a <code>curl</code> API?</strong> The two callers exercise the same checks. A browser form sends the session cookie and the hidden <code>csrf</code> field, so it demonstrates the token and redirect flow a user actually sees. <code>curl</code> sends the readable <code>csrf</code> cookie value in the form body, which keeps each request small enough to inspect one status code at a time. The only branch between them is <code>wants_html</code> (checking <code>Accept: text/html</code>); no authorization decision changes.</div>
 <div class="callout"><strong>Why note #2 contains a script tag?</strong> It is a deliberately unsafe note body. Listing notes as an admin shows it escaped, which makes the XSS defense observable without adding a "create note" endpoint.</div></section>
 <section id="authn-vs-authz"><h2>5. Authentication vs authorization</h2><p class="why"><strong>Why it matters:</strong> They answer different questions, and mixing them up creates both security holes and misleading status codes.</p><p>Authentication answers "who is calling?". Authorization answers "may this caller do this, to this object?". A request can pass the first and still fail the second.</p>
 <table>
@@ -924,7 +1045,7 @@ impl FromRequestParts&lt;AppState&gt; for AdminUser {
 <thead><tr><th>Button</th><th>Method</th><th>Token needed?</th><th>Why</th></tr></thead>
 <tbody>
 <tr><td>Fetch a report</td><td>GET</td><td>No</td><td>GET must be safe and change nothing, so a token would add no protection.</td></tr>
-<tr><td>Create a note</td><td>POST</td><td>Yes</td><td>It changes state, so the server must prove the user's page sent it.</td></tr>
+<tr><td>Delete a note</td><td>POST</td><td>Yes</td><td>It changes state, so the server must prove the user's page sent it.</td></tr>
 </tbody>
 </table>
 <h3>Where the POST button's token comes from</h3>
@@ -938,7 +1059,7 @@ impl FromRequestParts&lt;AppState&gt; for AdminUser {
 <p>When the user clicks the POST button, the browser submits <em>that form</em> and serializes its fields, including hidden inputs, into the body as <code>csrf=a1b2...</code>. That is the whole "automatic" part. For a normal form the browser does the copying; for <code>fetch</code>/AJAX, your JavaScript must copy the value itself. Cookies are attached automatically by destination, but the server still compares the submitted token against its session copy.</p>
 <div class="callout"><strong>One-sentence version.</strong> A GET button needs no token; a POST button needs one that is either embedded by the server when it renders the page, or inserted by the page's JavaScript when the file is static — and the browser only auto-includes it because it is a field of the form being submitted.</div>
 <p><strong>Why the attacker still loses.</strong> The attacker's page can make the victim's browser send the session cookie, but it cannot read the token for your origin (same-origin policy, plus <code>HttpOnly</code> on <code>sid</code>), so it cannot put a matching value in the POST body. <code>SameSite=Strict</code> is an extra layer.</p>
-<p>This tutorial is API-only, so it uses the readable-cookie variant: there is no page, and <code>curl</code> copies the token into the body the way a page's script would.</p></section>
+<p><strong>How this example implements it.</strong> The <code>notes</code> handler takes the server-rendered path: it reads <code>Session.csrf</code> and writes <code>&lt;input type="hidden" name="csrf" value="..."&gt;</code> into each delete form, so the browser includes it automatically. <code>curl</code> takes the other path: it reads the readable <code>csrf</code> cookie and puts the value in the body itself. Both requests reach the same <code>csrf_ok</code> check.</p></section>
 <section id="double-submit"><h2>12. Double-submit cookie: stateless defense</h2><p class="why"><strong>Why it matters:</strong> If you cannot store a token per session, you can still compare something the browser has with something the page sends.</p><p>The double-submit pattern puts a random value in a readable cookie and requires the page to echo it in a form field or header. The server compares the two and needs no session store. The example above does <em>not</em> use this pattern; it compares against the session instead.</p><div class="codeblock"><div class="codehead"><span class="lang">rust</span><span class="snippet-label">variant (not in the example)</span><button class="copy" type="button">Copy</button></div><pre><code class="language-rust">async fn double_submit_ok(jar: &amp;CookieJar, submitted: &amp;str) -&gt; bool {
     match jar.get("csrf") {
         Some(cookie) =&gt; token_ok(cookie.value(), submitted),
