@@ -1,0 +1,1540 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rust's Rig Framework (0.47.1) — Tutorial</title>
+    <script>
+      try {
+        var t = localStorage.getItem("theme");
+        if (t) document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fdf6e3;
+        --bg-alt: #eee8d5;
+        --surface: #fdf6e3;
+        --border: #d8d0bb;
+        --text: #657b83;
+        --text-strong: #586e75;
+        --heading: #073642;
+        --muted: #93a1a1;
+        --link: #268bd2;
+        --code-bg: #eee8d5;
+        --hl: rgba(181, 137, 0, 0.18);
+        --yellow: #b58900;
+        --orange: #cb4b16;
+        --red: #dc322f;
+        --magenta: #d33682;
+        --violet: #6c71c4;
+        --blue: #268bd2;
+        --cyan: #2aa198;
+        --green: #859900;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #002b36;
+        --bg-alt: #073642;
+        --surface: #073642;
+        --border: #0d4a56;
+        --text: #839496;
+        --text-strong: #93a1a1;
+        --heading: #eee8d5;
+        --muted: #586e75;
+        --link: #4aa8e0;
+        --code-bg: #073642;
+        --hl: rgba(181, 137, 0, 0.28);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #002b36;
+          --bg-alt: #073642;
+          --surface: #073642;
+          --border: #0d4a56;
+          --text: #839496;
+          --text-strong: #93a1a1;
+          --heading: #eee8d5;
+          --muted: #586e75;
+          --link: #4aa8e0;
+          --code-bg: #073642;
+          --hl: rgba(181, 137, 0, 0.28);
+        }
+      }
+
+      * { box-sizing: border-box; }
+
+      html { scroll-behavior: smooth; }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+        line-height: 1.65;
+        font-size: 16.5px;
+      }
+
+      .wrap {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        gap: 36px;
+        align-items: start;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+
+      .sidebar {
+        position: sticky;
+        top: 24px;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+        align-self: start;
+        border-right: 1px solid var(--border);
+        padding-right: 18px;
+        font-size: 0.9rem;
+      }
+
+      .sidebar h2 {
+        font-size: 0.72rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 20px 0 8px;
+      }
+
+      .sidebar nav a {
+        display: block;
+        padding: 4px 8px;
+        color: var(--text);
+        text-decoration: none;
+        border-radius: 5px;
+        border-left: 3px solid transparent;
+      }
+
+      .sidebar nav a:hover {
+        background: var(--bg-alt);
+        color: var(--text-strong);
+      }
+
+      #theme-toggle {
+        width: 100%;
+        padding: 8px 10px;
+        margin-bottom: 12px;
+        background: var(--bg-alt);
+        color: var(--text-strong);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        cursor: pointer;
+        font: inherit;
+        font-size: 0.85rem;
+      }
+
+      #theme-toggle:hover { border-color: var(--link); }
+
+      main { max-width: 82ch; }
+
+      header h1 {
+        color: var(--heading);
+        font-size: 2rem;
+        line-height: 1.2;
+        margin: 0 0 6px;
+      }
+
+      header p.sub {
+        color: var(--muted);
+        margin-top: 0;
+        font-size: 1.05rem;
+      }
+
+      h2 {
+        color: var(--heading);
+        margin-top: 2.4rem;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--border);
+        font-size: 1.35rem;
+        scroll-margin-top: 24px;
+      }
+
+      h3 {
+        color: var(--text-strong);
+        margin-top: 1.6rem;
+        font-size: 1.08rem;
+      }
+
+      a { color: var(--link); }
+
+      code {
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo,
+          monospace;
+        font-size: 0.88em;
+      }
+
+      p code, li code {
+        background: var(--code-bg);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+
+      .code-block {
+        position: relative;
+        margin: 18px 0;
+      }
+
+      .copy-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 2;
+        padding: 3px 10px;
+        font: inherit;
+        font-size: 0.72rem;
+        background: var(--bg);
+        color: var(--text-strong);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        cursor: pointer;
+        opacity: 0.75;
+      }
+
+      .copy-btn:hover { opacity: 1; border-color: var(--link); }
+
+      pre {
+        margin: 0;
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem;
+        overflow-x: auto;
+        line-height: 1.5;
+      }
+
+      pre code { font-size: 0.85rem; }
+
+      code mark.hl {
+        display: block;
+        background: var(--hl);
+        box-shadow: -1rem 0 0 var(--hl), 1rem 0 0 var(--hl);
+        border-radius: 3px;
+      }
+
+      .snippet-src {
+        font-family: monospace;
+        font-size: 0.76rem;
+        color: var(--muted);
+        margin: 16px 0 -8px;
+      }
+
+      figure {
+        margin: 22px 0;
+        text-align: center;
+      }
+
+      figure svg { max-width: 100%; height: auto; }
+
+      figcaption {
+        font-size: 0.82rem;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 18px 0;
+        font-size: 0.9rem;
+      }
+
+      th, td {
+        border: 1px solid var(--border);
+        padding: 7px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th { background: var(--bg-alt); color: var(--text-strong); }
+
+      .callout {
+        background: var(--bg-alt);
+        border-left: 4px solid var(--blue);
+        border-radius: 6px;
+        padding: 12px 16px;
+        margin: 18px 0;
+        font-size: 0.93rem;
+      }
+
+      .callout.warn { border-left-color: var(--orange); }
+
+      .callout strong { color: var(--text-strong); }
+
+      .win { color: var(--green); font-weight: 600; }
+
+      ul, ol { padding-left: 1.3rem; }
+
+      li { margin: 5px 0; }
+
+      footer {
+        margin-top: 3rem;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+
+      /* Prism token colors driven by the scheme variables */
+      .token.comment,
+      .token.prolog,
+      .token.doctype,
+      .token.cdata { color: var(--muted); font-style: italic; }
+      .token.punctuation { color: var(--text-strong); }
+      .token.namespace { opacity: 0.7; }
+      .token.property,
+      .token.tag,
+      .token.constant,
+      .token.symbol,
+      .token.deleted { color: var(--magenta); }
+      .token.boolean,
+      .token.number { color: var(--magenta); }
+      .token.selector,
+      .token.attr-name,
+      .token.string,
+      .token.char,
+      .token.builtin,
+      .token.inserted { color: var(--cyan); }
+      .token.operator,
+      .token.entity,
+      .token.url,
+      .token.variable { color: var(--text-strong); }
+      .token.atrule,
+      .token.attr-value,
+      .token.keyword { color: var(--green); }
+      .token.function,
+      .token.class-name { color: var(--blue); }
+      .token.type,
+      .token.builtin { color: var(--yellow); }
+      .token.macro { color: var(--violet); }
+      .token.attribute,
+      .token.lifetime { color: var(--orange); }
+      .token.regex,
+      .token.important { color: var(--red); }
+      .token.important,
+      .token.bold { font-weight: bold; }
+      .token.italic { font-style: italic; }
+
+      @media (max-width: 820px) {
+        .wrap { display: block; padding: 16px; }
+        .sidebar {
+          position: static;
+          max-height: none;
+          border-right: none;
+          border-bottom: 1px solid var(--border);
+          padding-right: 0;
+          padding-bottom: 12px;
+          margin-bottom: 16px;
+        }
+        .sidebar nav {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+          gap: 2px;
+        }
+      }
+
+      @media print {
+        :root {
+          color-scheme: light;
+          --bg: #ffffff;
+          --bg-alt: #f4f4f4;
+          --surface: #ffffff;
+          --border: #cccccc;
+          --text: #000000;
+          --text-strong: #000000;
+          --heading: #000000;
+          --muted: #555555;
+          --link: #0000cc;
+          --code-bg: #f4f4f4;
+          --hl: #fff3bf;
+        }
+        .sidebar { display: none; }
+        .copy-btn { display: none; }
+        .wrap { display: block; max-width: none; }
+        pre, table, figure, .callout { break-inside: avoid; }
+        h1, h2, h3 { break-after: avoid; }
+        a { text-decoration: none; }
+      }
+    
+      code mark.hl {
+        display: inline;
+        background: var(--hl);
+        box-shadow: -0.35rem 0 0 var(--hl), 0.35rem 0 0 var(--hl);
+        border-radius: 2px;
+      }
+      figcaption { font-size: 0.9rem; }</style>
+  </head>
+  <body>
+    <div class="wrap">
+<aside class="sidebar">
+  <button id="theme-toggle" type="button">Toggle theme</button>
+  <nav>
+    <h2>Getting started</h2>
+    <a href="#how-to-use">How to Use</a>
+    <a href="#what-you-learn">What You'll Learn</a>
+    <a href="#example">The Example</a>
+    <h2>Foundations</h2>
+    <a href="#mental-model">The shape of rig</a>
+    <h2>Concepts</h2>
+    <a href="#model">1 · Model = wire + transport</a>
+    <a href="#request">2 · The request contract</a>
+    <a href="#agent-loop">3 · An agent is a loop</a>
+    <a href="#tools">4 · Tools are typed functions</a>
+    <a href="#extraction">5 · Structured output</a>
+    <a href="#embeddings">6 · Embeddings &amp; retrieval</a>
+    <a href="#rag">7 · RAG is context injection</a>
+    <a href="#real-provider">8 · Swap providers at the seam</a>
+    <h2>Wrap-up</h2>
+    <a href="#pitfalls">Common pitfalls</a>
+    <a href="#takeaways">Key Takeaways</a>
+  </nav>
+</aside>
+
+      <main>
+<header>
+  <h1>Rust's Rig Framework (0.47.1)</h1>
+  <p class="sub">How a provider becomes a model, a model becomes an agent loop, and documents become retrieved context — with a runnable example against DeepSeek.</p>
+</header>
+
+<section id="how-to-use">
+  <h2>How to Use</h2>
+  <p>
+    You already know Rust, async/await with Tokio, Cargo, Serde, and the LLM/RAG
+    concepts (prompts, completions, embeddings, vector search). So this tutorial
+    spends its time on <strong>rig's architecture</strong>: the contracts between
+    a provider, a model, an agent runtime, tools, and a vector store.
+  </p>
+  <p>
+    The example talks to a real model: DeepSeek's <code>deepseek-flash</code>
+    (DeepSeek-V4.1-Flash). Chat, extraction, and RAG all go over the network, so
+    set <code>DEEPSEEK_API_KEY</code> before running. Embeddings use a tiny
+    offline stand-in so retrieval stays reproducible. A small rig hook records
+    each <em>prepared</em> request, so you can still watch the agent loop with a
+    real provider.
+  </p>
+  <p>Create the project and add the exact dependency versions:</p>
+  <div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-bash">cargo new rig-tour
+cd rig-tour
+cargo add rig@0.47.1 --no-default-features \
+  --features agent,derive,reqwest,rustls
+cargo add tokio --features full
+cargo add serde --features derive
+cargo add schemars@1
+cargo add serde_json
+cargo add futures
+cargo add dotenvy</code></pre>
+</div>
+  <p>
+    Paste the full program from <a href="#example">The Example</a> into
+    <code>rig-tour/src/main.rs</code>, put your key in
+    <code>rig-tour/.env</code> as <code>DEEPSEEK_API_KEY=...</code> (or export
+    it), then run:
+  </p>
+  <div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-bash">cargo run</code></pre>
+</div>
+  <p>You should see something like this (the model's exact prose varies):</p>
+  <div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-text">final answer: 6 times 7 is **42**.
+run transcript: 4 messages
+completion calls: 2
+
+the model received 2 requests:
+  request 1
+    advertised tool: multiply
+    advertised tool: addition
+    system    | You are a careful calculator. Call the multiply or addition tool for every calculation.
+    user      | text "What is 6 times 7?"
+  request 2
+    advertised tool: multiply
+    advertised tool: addition
+    system    | You are a careful calculator. Call the multiply or addition tool for every calculation.
+    user      | text "What is 6 times 7?"
+    assistant | text "I'll calculate that for you."; tool_call multiply {"x": Number(6), "y": Number(7)}
+    user      | tool_result multiply -&gt; 42
+
+extracted invoice: Invoice { vendor: "Acme", total_cents: 1299 }
+
+retrieved (score 0.589): Rust's ownership model prevents data races at compile time.
+
+rag answer: Rust avoids data races through its ownership model, which prevents data races at compile time.
+completion calls: 1
+what the rag model actually received:
+  context   | &lt;file id: doc0&gt; "{\n  \"text\": \"Rust's ownership model prevents data races at compile time.\"\n}"
+  system    | Answer using only the provided context.
+  user      | text "How does Rust avoid data races?"</code></pre>
+</div>
+  <div class="callout">
+    <strong>What to observe:</strong> the model receives <strong>two</strong>
+    requests, each advertising <strong>both</strong> tools. The model chooses
+    <code>multiply</code>; the second request also carries that tool <em>call</em>
+    and its result <code>42</code>. Later, retrieval returns the
+    ownership note with score <code>0.589</code>, and the RAG request carries that
+    note as a context document, which the provider wire renders as
+    <code>&lt;file id: doc0&gt;…&lt;/file&gt;</code> before the question.
+  </div>
+</section>
+
+<section id="what-you-learn">
+  <h2>What You'll Learn</h2>
+  <ul>
+    <li>Why a rig model is a <strong>wire plus a transport</strong>, and why that makes an agent provider-agnostic.</li>
+    <li>The one normalized <code>CompletionRequest</code>/response contract every provider speaks.</li>
+    <li>How an agent is a <strong>bounded loop</strong> over model calls — and what a "turn" actually costs.</li>
+    <li>How a typed Rust function becomes a schema-described <strong>tool</strong>, and how the tool round-trip is fed back.</li>
+    <li>How structured extraction is a <strong>schema plus a forced tool</strong>, not prompt-and-parse.</li>
+    <li>How <code>Embed</code>, <code>EmbeddingsBuilder</code>, an in-memory store, and <code>top_n</code> compose into retrieval.</li>
+    <li>That RAG in rig is <strong>request-time context injection</strong>, not a separate model or API.</li>
+    <li>How a small hook exposes the prepared requests a real provider receives, without a scripted model.</li>
+  </ul>
+</section>
+
+<section id="example">
+  <h2>The Example</h2>
+  <p>
+    One file plus a DeepSeek API key. It exercises the model contract, an agent
+    tool loop, typed extraction, embeddings, similarity search, and RAG.
+    Completion calls go to DeepSeek; the embedding transport is a tiny offline
+    stand-in so retrieval is reproducible. A request-logging hook shows the exact
+    requests the runtime prepared. Everything above the transport is the same rig
+    code you would ship.
+  </p>
+  <div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust">//! A tour of rig 0.47.1's main abstractions against a real model. The chat,
+//! extraction and RAG calls all go to DeepSeek's `deepseek-flash` (DeepSeek-V4.1
+//! Flash); the embeddings stay offline so retrieval is reproducible. A hook
+//! records every prepared request so you can still watch the agent loop.
+
+use std::convert::Infallible;
+use std::sync::{Arc, Mutex};
+
+use rig::agent::{AgentHook, DispatchAction, DispatchEvent, HookContext};
+use rig::completion::message::{AssistantContent, DocumentData, Message, UserContent};
+use rig::completion::CompletionRequest;
+use rig::driver::{Exchange, Local, Model, Opened, Opening, Step, Transport};
+use rig::effect::EffectKind;
+use rig::embeddings::{Embedding, EmbeddingResponse, EmbeddingsBuilder};
+use rig::error::ProviderError;
+use rig::extractor::ExtractorBuilder;
+use rig::operation::Embedding as EmbeddingOp;
+use rig::prelude::*;
+use rig::providers::deepseek;
+use rig::rig_tool;
+use rig::vector_store::request::VectorSearchRequest;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+// A tool is just a typed function. The macro derives the argument schema,
+// the model-facing description, and a callable tool value (`Multiply`, `Addition`).
+#[rig_tool(description = "Multiply two integers and return their product")]
+fn multiply(x: i64, y: i64) -&gt; Result&lt;i64, Infallible&gt; {
+    Ok(x * y)
+}
+
+#[rig_tool(description = "Add two integers and return their sum")]
+fn addition(a: i64, b: i64) -&gt; Result&lt;i64, Infallible&gt; {
+    Ok(a + b)
+}
+
+// A structured-output target: a plain serde type plus a JSON Schema.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct Invoice {
+    vendor: String,
+    total_cents: i64,
+}
+
+// `#[embed]` chooses which fields become the text that gets embedded.
+#[derive(Debug, Clone, Serialize, Deserialize, Embed)]
+struct Note {
+    #[embed]
+    text: String,
+}
+
+// ---------------------------------------------------------------------------
+// Offline stand-in for an embedding model. rig models are a "wire" (what to
+// send) plus a "transport" (how it travels); this transport hashes words into
+// a fixed vector so retrieval is deterministic. Real code uses a provider.
+// ---------------------------------------------------------------------------
+#[derive(Clone, Copy)]
+struct TinyEmbedder;
+
+fn embed_text(text: &amp;str) -&gt; Vec&lt;f64&gt; {
+    let mut v = vec![0.0_f64; 32];
+    for word in text.to_lowercase().split(|c: char| !c.is_alphanumeric()) {
+        if word.is_empty() {
+            continue;
+        }
+        let mut h: u64 = 1469598103934665603;
+        for b in word.bytes() {
+            h ^= b as u64;
+            h = h.wrapping_mul(1099511628211);
+        }
+        v[(h % 32) as usize] += 1.0;
+    }
+    let norm = v.iter().map(|x| x * x).sum::&lt;f64&gt;().sqrt();
+    if norm &gt; 0.0 {
+        for x in &amp;mut v {
+            *x /= norm;
+        }
+    }
+    v
+}
+
+impl Transport&lt;Local&lt;EmbeddingOp&gt;&gt; for TinyEmbedder {
+    fn send(&amp;self, texts: Vec&lt;String&gt;, _exchange: Exchange) -&gt; Opening&lt;Step&lt;EmbeddingOp&gt;&gt; {
+        let embeddings = texts
+            .into_iter()
+            .map(|text| {
+                let vec = embed_text(&amp;text);
+                Embedding { document: text, vec }
+            })
+            .collect();
+        let response = EmbeddingResponse {
+            provider: "tiny".to_owned(),
+            ..EmbeddingResponse::new(embeddings)
+        };
+        Opening::ready(Opened::new(futures::stream::iter([Ok::&lt;_, ProviderError&gt;(
+            Step::End(response),
+        )])))
+    }
+}
+
+fn embedder() -&gt; Model&lt;Local&lt;EmbeddingOp&gt;, TinyEmbedder&gt; {
+    Model::new(
+        Local::new("tiny").with_capabilities(rig::wire::Capabilities::embedding(8, 32)),
+        TinyEmbedder,
+    )
+}
+
+// A real provider does not keep a request log like the scripted test model.
+// This hook records each *prepared* completion request at dispatch time, which
+// is exactly after `dynamic_context` has injected retrieved documents.
+#[derive(Clone, Default)]
+struct RequestLog(Arc&lt;Mutex&lt;Vec&lt;Arc&lt;CompletionRequest&gt;&gt;&gt;&gt;);
+
+impl RequestLog {
+    fn requests(&amp;self) -&gt; Vec&lt;Arc&lt;CompletionRequest&gt;&gt; {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+impl AgentHook for RequestLog {
+    async fn on_dispatch(&amp;self, _ctx: &amp;HookContext, event: DispatchEvent&lt;'_&gt;) -&gt; DispatchAction {
+        if let EffectKind::Completion { request, .. } = event.kind {
+            self.0.lock().unwrap().push(request.clone());
+        }
+        DispatchAction::Proceed
+    }
+}
+
+// Render one chat message so we can watch what the runtime sends.
+fn describe(message: &amp;Message) -&gt; String {
+    match message {
+        Message::System { content } =&gt; format!("system    | {content}"),
+        Message::Assistant(turn) =&gt; {
+            let parts: Vec&lt;String&gt; = turn
+                .content
+                .iter()
+                .map(|part| match part {
+                    AssistantContent::Text(t) =&gt; format!("text {:?}", t.text),
+                    AssistantContent::ToolCall(call) =&gt; format!(
+                        "tool_call {} {:?}",
+                        call.function.name, call.function.arguments
+                    ),
+                    _ =&gt; "other".to_owned(),
+                })
+                .collect();
+            format!("assistant | {}", parts.join("; "))
+        }
+        Message::User { content } =&gt; {
+            let parts: Vec&lt;String&gt; = content
+                .iter()
+                .map(|part| match part {
+                    UserContent::Text(t) =&gt; format!("text {:?}", t.text),
+                    UserContent::Document(document) =&gt; match &amp;document.data {
+                        DocumentData::Text(text) =&gt; format!("document {:?}", text),
+                        _ =&gt; "document".to_owned(),
+                    },
+                    UserContent::ToolResult(result) =&gt; {
+                        let items: Vec&lt;String&gt; =
+                            result.content.iter().map(|c| c.to_text("&lt;image&gt;")).collect();
+                        format!("tool_result {} -&gt; {}", result.name, items.join(" "))
+                    }
+                    _ =&gt; "other".to_owned(),
+                })
+                .collect();
+            format!("user      | {}", parts.join("; "))
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    dotenvy::dotenv().ok();
+
+    // 1. A model is a value. One client builds every completion model; each
+    //    pairs DeepSeek's wire with the bundled reqwest transport.
+    let client = deepseek::from_env()?;
+    let model = client.completion(deepseek::DEEPSEEK_FLASH);
+
+    // 2. An agent is a model plus instructions, tools, and a loop. A "turn"
+    //    is one model call, and a tool round-trip needs at least two.
+    let agent = AgentBuilder::new(model.clone())
+        .preamble("You are a careful calculator. Call the multiply or addition tool for every calculation.")
+        .tool(Multiply)
+        .tool(Addition)
+        .build();
+
+    let log = RequestLog::default();
+    let answer = agent
+        .prompt("What is 6 times 7?")
+        .max_turns(4)
+        .add_hook(log.clone())
+        .await?;
+    println!("final answer: {}", answer.output());
+    println!("run transcript: {} messages", answer.messages().len());
+    println!("completion calls: {}\n", answer.requests());
+
+    // 3. The loop is data, not magic: the hook recorded every prepared request
+    //    the runtime sent, including the tool definition and result.
+    let requests = log.requests();
+    println!("the model received {} requests:", requests.len());
+    for (n, request) in requests.iter().enumerate() {
+        println!("  request {}", n + 1);
+        for tool in &amp;request.tools {
+            println!("    advertised tool: {}", tool.name);
+        }
+        for message in &amp;request.chat_history {
+            println!("    {}", describe(message.as_ref()));
+        }
+    }
+
+    // 4. Structured extraction: the extractor advertises a `submit` tool whose
+    //    schema is derived from `Invoice`, then deserializes the call arguments.
+    let extract_model = client.completion(deepseek::DEEPSEEK_FLASH);
+    let extractor = ExtractorBuilder::&lt;Invoice&gt;::new(extract_model)
+        .retries(1)
+        .build();
+    let invoice: Invoice = extractor
+        .extract("Invoice from Acme for $12.99")
+        .await?
+        .output;
+    println!("\nextracted invoice: {invoice:?}");
+
+    // 5. Embeddings -&gt; vector store -&gt; similarity search. `top_n` embeds the
+    //    query with the index's model, then ranks the stored documents.
+    let notes = vec![
+        Note { text: "Rust's ownership model prevents data races at compile time.".to_owned() },
+        Note { text: "The borrow checker tracks references and their lifetimes.".to_owned() },
+        Note { text: "Sourdough needs a warm kitchen and a lot of patience.".to_owned() },
+    ];
+    let embeddings = EmbeddingsBuilder::new(embedder())
+        .documents(notes)?
+        .build()
+        .await?;
+    let index = InMemoryVectorStore::from_documents(embeddings).index(embedder());
+
+    let request = VectorSearchRequest::builder()
+        .query("How does Rust avoid data races?")
+        .samples(1)
+        .build();
+    let hits = index.top_n::&lt;Note&gt;(request).await?;
+    for hit in &amp;hits {
+        println!("\nretrieved (score {:.3}): {}", hit.score, hit.document.text);
+    }
+
+    // 6. RAG is a hook on request preparation: before each model call the
+    //    runtime embeds the prompt, retrieves documents, and appends them.
+    let rag_model = client.completion(deepseek::DEEPSEEK_FLASH);
+    let rag_agent = AgentBuilder::new(rag_model)
+        .preamble("Answer using only the provided context.")
+        .dynamic_context(1, index)
+        .build();
+    let rag_log = RequestLog::default();
+    let answer = rag_agent
+        .prompt("How does Rust avoid data races?")
+        .add_hook(rag_log.clone())
+        .await?;
+    println!("\nrag answer: {}", answer.output());
+    println!("completion calls: {}", answer.requests());
+    println!("what the rag model actually received:");
+    let rag_request = &amp;rag_log.requests()[0];
+    for document in &amp;rag_request.documents {
+        println!(
+            "  context   | &lt;file id: {}&gt; {:?}",
+            document.id, document.text
+        );
+    }
+    for message in &amp;rag_request.chat_history {
+        println!("  {}", describe(message.as_ref()));
+    }
+
+    Ok(())
+}</code></pre>
+</div>
+</section>
+
+<section id="mental-model">
+  <h2>The shape of rig</h2>
+  <p>
+    <em>Why it matters:</em> rig is easier once you stop thinking of it as "an LLM
+    client" and see three layers with a clean seam between them.
+  </p>
+  <figure>
+  <svg viewBox="0 0 780 220" role="img" aria-label="A provider builds a model; the model turns a request into a response">
+    <defs>
+      <marker id="arw1" markerWidth="10" markerHeight="10" refX="8" refY="3.5" orient="auto">
+        <path d="M0,0 L8,3.5 L0,7 Z" style="fill:var(--muted)" />
+      </marker>
+    </defs>
+    <g font-family="sans-serif" text-anchor="middle">
+      <rect x="15" y="55" width="210" height="86" rx="10" style="fill:var(--surface);stroke:var(--blue)" stroke-width="1.5" />
+      <text x="120" y="86" font-size="16" style="fill:var(--text-strong)">Provider client</text>
+      <text x="120" y="108" font-size="13" style="fill:var(--muted)">OpenAI · Anthropic · …</text>
+
+      <rect x="255" y="30" width="290" height="132" rx="10" style="fill:var(--bg-alt);stroke:var(--border)" stroke-width="1.5" />
+      <text x="400" y="56" font-size="16" style="fill:var(--text-strong)">Model&lt;W, T&gt;</text>
+      <rect x="272" y="70" width="120" height="76" rx="8" style="fill:var(--surface);stroke:var(--green)" stroke-width="1.5" />
+      <text x="332" y="97" font-size="15" style="fill:var(--text-strong)">Wire</text>
+      <text x="332" y="120" font-size="12.5" style="fill:var(--muted)">encode / decode</text>
+      <rect x="408" y="70" width="120" height="76" rx="8" style="fill:var(--surface);stroke:var(--orange)" stroke-width="1.5" />
+      <text x="468" y="97" font-size="15" style="fill:var(--text-strong)">Transport</text>
+      <text x="468" y="120" font-size="12.5" style="fill:var(--muted)">HTTP / local</text>
+
+      <rect x="575" y="55" width="190" height="86" rx="10" style="fill:var(--surface);stroke:var(--violet)" stroke-width="1.5" />
+      <text x="670" y="84" font-size="15" style="fill:var(--text-strong)">request → response</text>
+      <text x="670" y="107" font-size="12.5" style="fill:var(--muted)">chat · tools · docs</text>
+
+      <line x1="225" y1="98" x2="253" y2="98" stroke-width="2" marker-end="url(#arw1)" style="stroke:var(--muted)" />
+      <line x1="545" y1="98" x2="573" y2="98" stroke-width="2" marker-end="url(#arw1)" style="stroke:var(--muted)" />
+
+      <text x="390" y="195" font-size="13.5" style="fill:var(--text)">The runtime only ever holds a request and a response, never a provider type.</text>
+    </g>
+  </svg>
+  <figcaption>A provider builds a <em>model</em>; the model is a wire bound to a transport, and the runtime speaks one request/response contract through it.</figcaption>
+</figure>
+  <ul>
+    <li><strong><code>rig-core</code></strong> holds the portable contracts: messages, <code>CompletionRequest</code>, embeddings, vector stores, tools, and the provider clients. It has no agent loop.</li>
+    <li><strong><code>rig-agent</code></strong> holds the classic runtime: <code>AgentBuilder</code>, <code>AgentRunner</code>, the tool registry, extractors, and lifecycle hooks.</li>
+    <li><strong><code>rig</code></strong> (the crate in this tutorial) is the facade: it re-exports core and, with the default <code>agent</code> feature, the runtime at <code>rig::agent</code>.</li>
+    <li>The seam is the <code>Model</code>: a provider client builds one per capability, and the runtime only ever sees the request/response contract. That is what "provider-agnostic" buys you.</li>
+  </ul>
+  <p class="snippet-src">src/main.rs:6-20</p>
+  <div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="1-2,9">use rig::agent::{AgentHook, DispatchAction, DispatchEvent, HookContext};
+use rig::completion::message::{AssistantContent, DocumentData, Message, UserContent};
+use rig::completion::CompletionRequest;
+use rig::driver::{Exchange, Local, Model, Opened, Opening, Step, Transport};
+use rig::effect::EffectKind;
+use rig::embeddings::{Embedding, EmbeddingResponse, EmbeddingsBuilder};
+use rig::extractor::ExtractorBuilder;
+use rig::operation::Embedding as EmbeddingOp;
+use rig::prelude::*;
+use rig::providers::deepseek;
+use rig::rig_tool;</code></pre>
+</div>
+</section>
+
+<section id="model">
+  <h2>1 · A model is a wire plus a transport</h2>
+  <p>
+    <em>Why it matters:</em> once you see this, "works with any provider" stops
+    being a slogan: the agent knows only the request/response shape and a way to
+    move it.
+  </p>
+  <p class="snippet-src">src/main.rs:173-176</p>
+<div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="1-2">    let client = deepseek::from_env()?;
+    let model = client.completion(deepseek::DEEPSEEK_FLASH);</code></pre>
+</div>
+  <ul>
+    <li>A <code>Model&lt;W, T&gt;</code> pairs a <strong>wire</strong> <code>W</code> (encode the request, decode the reply) with a <strong>transport</strong> <code>T</code> (HTTP, WebSocket, or an in-process call).</li>
+    <li>A real provider builds the same shape: <code>deepseek::from_env()?</code> reads <code>DEEPSEEK_API_KEY</code>, and <code>.completion(deepseek::DEEPSEEK_FLASH)</code> returns a model whose wire is DeepSeek's dialect and whose transport is the bundled <code>reqwest</code> client.</li>
+    <li><code>Model&lt;W, T&gt;</code> is not completion-only: the same client's <code>.completion(...)</code>, <code>.embedding(...)</code>, and <code>.responses(...)</code> differ only in their wire.</li>
+    <li><code>DynModel&lt;Op&gt;</code> is the type-erased model the runtime stores, so an <code>AgentBuilder</code> can be handed any provider's completion model.</li>
+  </ul>
+  <div class="callout">
+    <strong>Capability models:</strong> one client can build several models —
+    <code>completion(...)</code>, <code>embedding(...)</code>,
+    <code>responses(...)</code>, <code>chat(...)</code>. They share a transport but
+    each speaks its own operation.
+  </div>
+</section>
+
+<section id="request">
+  <h2>2 · The request is the contract</h2>
+  <p>
+    <em>Why it matters:</em> everything the runtime does collapses into one
+    normalized request; providers differ in how they encode it, not in what an
+    agent means.
+  </p>
+  <p class="snippet-src">src/main.rs:196-208</p>
+<div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="3-13">    // 3. The loop is data, not magic: the hook recorded every prepared request
+    //    the runtime sent, including the tool definition and result.
+    let requests = log.requests();
+    println!("the model received {} requests:", requests.len());
+    for (n, request) in requests.iter().enumerate() {
+        println!("  request {}", n + 1);
+        for tool in &amp;request.tools {
+            println!("    advertised tool: {}", tool.name);
+        }
+        for message in &amp;request.chat_history {
+            println!("    {}", describe(message.as_ref()));
+        }
+    }</code></pre>
+</div>
+  <ul>
+    <li><code>chat_history</code> is the conversation up to and including the prompt (as <code>Arc&lt;Message&gt;</code>).</li>
+    <li><code>tools</code> is a list of <code>ToolDefinition</code> values, each with a name, description, and <strong>JSON Schema</strong>.</li>
+    <li><code>documents</code> carry context; <code>output_schema</code>, <code>tool_choice</code>, and <code>temperature</code> shape the reply.</li>
+    <li>Messages are normalized (<code>System</code>, <code>User</code>, <code>Assistant</code> with text, tool calls, tool results, documents), so the runtime can route between providers mid-run.</li>
+  </ul>
+  <p>For a single raw call, skip the agent and call the model directly:</p>
+  <div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust">use rig::completion::CompletionRequest;
+
+let response = model
+    .call(CompletionRequest::new("Who are you?").temperature(0.2))
+    .await?;
+println!("{}", response.text());</code></pre>
+</div>
+</section>
+
+<section id="agent-loop">
+  <h2>3 · An agent is a loop</h2>
+  <p>
+    <em>Why it matters:</em> the most common misconception is that an agent is a
+    smarter model. It is a bounded loop that keeps calling the model until it
+    stops asking for tools.
+  </p>
+  <figure>
+  <svg viewBox="0 0 780 340" role="img" aria-label="The agent loop: prepare, model turn, tool calls, repeat or finish">
+    <defs>
+      <marker id="arw2" markerWidth="10" markerHeight="10" refX="8" refY="3.5" orient="auto">
+        <path d="M0,0 L8,3.5 L0,7 Z" style="fill:var(--muted)" />
+      </marker>
+    </defs>
+    <g font-family="sans-serif" text-anchor="middle">
+      <rect x="10" y="25" width="210" height="78" rx="10" style="fill:var(--surface);stroke:var(--blue)" stroke-width="1.5" />
+      <text x="115" y="55" font-size="15" style="fill:var(--text-strong)">1 · prepare request</text>
+      <text x="115" y="78" font-size="12.5" style="fill:var(--muted)">preamble · tools</text>
+
+      <rect x="250" y="25" width="180" height="78" rx="10" style="fill:var(--surface);stroke:var(--green)" stroke-width="1.5" />
+      <text x="340" y="55" font-size="15" style="fill:var(--text-strong)">2 · model turn</text>
+      <text x="340" y="78" font-size="12.5" style="fill:var(--muted)">one completion call</text>
+
+      <rect x="460" y="25" width="150" height="78" rx="10" style="fill:var(--bg-alt);stroke:var(--yellow)" stroke-width="1.5" />
+      <text x="535" y="53" font-size="14.5" style="fill:var(--text-strong)">3 · tool calls?</text>
+      <text x="535" y="76" font-size="12" style="fill:var(--muted)">in the reply</text>
+
+      <rect x="630" y="25" width="140" height="78" rx="10" style="fill:var(--surface);stroke:var(--cyan)" stroke-width="1.5" />
+      <text x="700" y="53" font-size="14.5" style="fill:var(--text-strong)">final response</text>
+      <text x="700" y="76" font-size="12" style="fill:var(--muted)">answer + transcript</text>
+
+      <rect x="460" y="225" width="150" height="78" rx="10" style="fill:var(--surface);stroke:var(--orange)" stroke-width="1.5" />
+      <text x="535" y="253" font-size="14.5" style="fill:var(--text-strong)">4 · run tools</text>
+      <text x="535" y="276" font-size="12" style="fill:var(--muted)">append results</text>
+
+      <line x1="220" y1="64" x2="248" y2="64" stroke-width="2" marker-end="url(#arw2)" style="stroke:var(--muted)" />
+      <line x1="430" y1="64" x2="458" y2="64" stroke-width="2" marker-end="url(#arw2)" style="stroke:var(--muted)" />
+      <line x1="610" y1="64" x2="628" y2="64" stroke-width="2" marker-end="url(#arw2)" style="stroke:var(--muted)" />
+      <text x="619" y="50" font-size="11.5" style="fill:var(--green)">no</text>
+
+      <line x1="535" y1="103" x2="535" y2="223" stroke-width="2" marker-end="url(#arw2)" style="stroke:var(--muted)" />
+      <text x="547" y="168" font-size="11.5" style="fill:var(--orange)" text-anchor="start">yes</text>
+
+      <path d="M460,264 L115,264 L115,105" fill="none" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arw2)" style="stroke:var(--orange)" />
+      <text x="285" y="253" font-size="12.5" style="fill:var(--orange)">next turn (while budget remains)</text>
+    </g>
+  </svg>
+  <figcaption>The agent is a bounded loop, not a smarter model. A tool call consumes a turn and feeds its result into the next request.</figcaption>
+</figure>
+  <p class="snippet-src">src/main.rs:178-193</p>
+<div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="3-6,8-14">    // 2. An agent is a model plus instructions, tools, and a loop. A "turn"
+    //    is one model call, and a tool round-trip needs at least two.
+    let agent = AgentBuilder::new(model.clone())
+        .preamble("You are a careful calculator. Call the multiply or addition tool for every calculation.")
+        .tool(Multiply)
+        .tool(Addition)
+        .build();
+
+    let log = RequestLog::default();
+    let answer = agent
+        .prompt("What is 6 times 7?")
+        .max_turns(4)
+        .add_hook(log.clone())
+        .await?;
+    println!("final answer: {}", answer.output());
+    println!("run transcript: {} messages", answer.messages().len());
+    println!("completion calls: {}\n", answer.requests());</code></pre>
+</div>
+  <ul>
+    <li><code>AgentBuilder</code> bundles the model, a preamble (system prompt), tools, and options; <code>build()</code> yields an <code>Agent</code>.</li>
+    <li><code>prompt(...)</code> returns a <code>Runner</code> you configure per run (<code>max_turns</code>, <code>history</code>, hooks); awaiting it drives the loop.</li>
+    <li>A <strong>turn is one model call</strong>. The default budget is <strong>1</strong>, so a tool round-trip needs <code>max_turns &gt;= 2</code> (or set it once with <code>.default_max_turns(4)</code>). The output proves it: two completion calls, four committed messages.</li>
+    <li>The response carries the transcript (<code>messages()</code>); the agent itself is stateless between runs. <code>requests()</code> reports how many completion calls the run spent, and <code>usage()</code> aggregates the provider's token counts.</li>
+    <li>The run-level <code>RequestLog</code> hook is optional observability: it sees each <em>prepared</em> request at dispatch, which is the same seam a transport would use.</li>
+  </ul>
+  <p>To continue a conversation, keep the history yourself:</p>
+  <div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust">let mut history = Vec::new();
+
+let first = agent.prompt("What is 6 times 7?").max_turns(4).await?;
+history.extend(first.messages().iter().cloned());
+
+// `chat` appends the new turn to the history you own.
+let second = agent.chat("And 8 times 9?", &amp;mut history).await?;</code></pre>
+</div>
+</section>
+
+<section id="tools">
+  <h2>4 · Tools are typed functions</h2>
+  <p>
+    <em>Why it matters:</em> tool use is what turns a text generator into
+    something that can act — and rig keeps the schema and the dispatch typed.
+  </p>
+  <p class="snippet-src">src/main.rs:25-35</p>
+<div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="3,8">// A tool is just a typed function. The macro derives the argument schema,
+// the model-facing description, and a callable tool value (`Multiply`, `Addition`).
+#[rig_tool(description = "Multiply two integers and return their product")]
+fn multiply(x: i64, y: i64) -&gt; Result&lt;i64, Infallible&gt; {
+    Ok(x * y)
+}
+
+#[rig_tool(description = "Add two integers and return their sum")]
+fn addition(a: i64, b: i64) -&gt; Result&lt;i64, Infallible&gt; {
+    Ok(a + b)
+}</code></pre>
+</div>
+  <p>
+    <code>#[rig_tool]</code> is a code-generating macro, not just an annotation.
+    For each function it emits a typed handle around the function:
+  </p>
+  <ul>
+    <li><strong>Tool value:</strong> a zero-sized unit struct named in PascalCase — <code>multiply</code> becomes <code>Multiply</code>, <code>abc_xyz</code> becomes <code>AbcXyz</code> — which you hand to <code>.tool(...)</code>. The macro also emits an uppercase static (<code>MULTIPLY</code>) holding the same value; use the unit value <code>Multiply</code> for by-value APIs, because the generated type is not <code>Copy</code>.</li>
+    <li><strong>Args struct:</strong> <code>{Pascal}Parameters</code> (<code>MultiplyParameters</code>), deriving <code>Deserialize + JsonSchema</code>. Its fields are the non-context function parameters; each gets a schema description, and optional parameters get <code>#[serde(default)]</code>.</li>
+    <li><strong>Wire name:</strong> <code>Tool::NAME</code> is the function name verbatim, so the model sees <code>multiply</code> even though the Rust type is <code>Multiply</code>. Override it with <code>#[rig_tool(name = "...")]</code>.</li>
+    <li><strong>Output and error:</strong> the function must return <code>Result&lt;T, E&gt;</code>; the macro sets <code>Output = T</code> and <code>Error = E</code>. <code>E</code> must implement <code>std::error::Error</code> (<code>Infallible</code> says the tool cannot fail).</li>
+    <li><strong>Context parameter:</strong> a <code>&amp;mut ToolContext</code> argument is left out of <code>Args</code> and the JSON schema, and is injected when the tool is called.</li>
+    <li><strong>Visibility:</strong> generated items inherit the function's visibility, so a private <code>fn</code> yields private types usable in the same module. Two functions whose PascalCase names collide would also collide here.</li>
+  </ul>
+  <p>The expansion for <code>multiply</code> is roughly this shape:</p>
+  <div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust">// Generated alongside the `multiply` function.
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+struct MultiplyParameters {
+    #[schemars(description = "Parameter x")]
+    x: i64,
+    #[schemars(description = "Parameter y")]
+    y: i64,
+}
+
+#[derive(Default)]
+struct Multiply;
+
+impl rig::tool::Tool for Multiply {
+    const NAME: &amp;'static str = "multiply";
+    type Args = MultiplyParameters;
+    type Output = i64;
+    type Error = Infallible;
+
+    fn description(&amp;self) -&gt; String {
+        "Multiply two integers and return their product".to_string()
+    }
+
+    fn parameters(&amp;self) -&gt; serde_json::Value {
+        static SCHEMA: std::sync::LazyLock&lt;serde_json::Value&gt; =
+            std::sync::LazyLock::new(|| {
+                let mut schema = schemars::schema_for!(MultiplyParameters).to_value();
+                // Providers expect an explicit `required` array.
+                if let Some(object) = schema.as_object_mut() {
+                    object
+                        .entry("required")
+                        .or_insert_with(|| serde_json::Value::Array(Vec::new()));
+                }
+                schema
+            });
+        SCHEMA.clone()
+    }
+
+    async fn call(
+        &amp;self,
+        _context: &amp;mut ToolContext,
+        args: Self::Args,
+    ) -&gt; Result&lt;i64, Infallible&gt; {
+        multiply(args.x, args.y)
+    }
+}
+
+// A named value of the same type. `Multiply` is not `Copy`, so pass the
+// unit value `Multiply` (not `MULTIPLY`) to a by-value API like `.tool(...)`.
+static MULTIPLY: Multiply = Multiply;</code></pre>
+</div>
+  <p>Watch both tools in the recorded loop: advertised, then the chosen one executed.</p>
+  <p class="snippet-src">src/main.rs:196-208</p>
+<div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="7-8,10-13">    // 3. The loop is data, not magic: the hook recorded every prepared request
+    //    the runtime sent, including the tool definition and result.
+    let requests = log.requests();
+    println!("the model received {} requests:", requests.len());
+    for (n, request) in requests.iter().enumerate() {
+        println!("  request {}", n + 1);
+        for tool in &amp;request.tools {
+            println!("    advertised tool: {}", tool.name);
+        }
+        for message in &amp;request.chat_history {
+            println!("    {}", describe(message.as_ref()));
+        }
+    }</code></pre>
+</div>
+  <ul>
+    <li>Registration stays typed: <code>.tool(Multiply)</code> hands the runtime the generated <code>Tool</code> impl, so there is no hand-built name string or JSON schema in your code.</li>
+    <li>The runtime advertises a <code>ToolDefinition</code> for every registered tool in each request. The model replies with a <code>ToolCall</code> (name + JSON arguments); the runtime deserializes the arguments, runs <code>call(&amp;mut ToolContext, args)</code>, and appends a <code>ToolResult</code> as a user message.</li>
+    <li>With more than one tool advertised, the model chooses by description: a multiplication question makes it pick <code>multiply</code>, while an addition question picks <code>addition</code>.</li>
+    <li>A tool that runs and returns <code>Err</code> becomes an error <code>ToolResult</code> the model can recover from. A call that cannot be dispatched at all (unknown tool, malformed arguments) follows the invalid-call policy, which defaults to failing the run.</li>
+  </ul>
+</section>
+
+<section id="extraction">
+  <h2>5 · Structured output = schema + a forced tool</h2>
+  <p>
+    <em>Why it matters:</em> "please return JSON" is a hope. rig instead gives the
+    model a tool whose arguments <em>are</em> your Rust type, and forces the call.
+  </p>
+  <p class="snippet-src">src/main.rs:37-42</p>
+<div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="1-3">// A structured-output target: a plain serde type plus a JSON Schema.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+struct Invoice {
+    vendor: String,
+    total_cents: i64,
+}</code></pre>
+</div>
+  <p class="snippet-src">src/main.rs:209-219</p>
+<div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="3-5,8-14">    // 4. Structured extraction: the extractor advertises a `submit` tool whose
+    //    schema is derived from `Invoice`, then deserializes the call arguments.
+    let extract_model = client.completion(deepseek::DEEPSEEK_FLASH);
+    let extractor = ExtractorBuilder::&lt;Invoice&gt;::new(extract_model)
+        .retries(1)
+        .build();
+    let invoice: Invoice = extractor
+        .extract("Invoice from Acme for $12.99")
+        .await?
+        .output;
+    println!("\nextracted invoice: {invoice:?}");</code></pre>
+</div>
+  <ul>
+    <li><code>ExtractorBuilder&lt;T&gt;</code> requires <code>T: JsonSchema + DeserializeOwned</code>. It sets a preamble, an output schema, <code>ToolChoice::Required</code>, and an output tool named <code>submit</code> whose arguments are <code>T</code>.</li>
+    <li>The model must call <code>submit</code>; a prose-only reply is an empty attempt and is retried within <code>.retries(n)</code>. DeepSeek honors the forced tool choice, so the real model answers by calling <code>submit</code>. Awaiting yields <code>TypedPromptResponse&lt;T&gt;</code> with <code>.output</code>, <code>.usage</code>, and <code>.completion_calls</code>.</li>
+    <li>The schema is generated from the Rust type by <code>schemars</code>, so the contract and the type cannot drift.</li>
+    <li>Variation: <code>agent.prompt_typed::&lt;T&gt;(...)</code> uses a provider's native structured output where available. The extractor is the portable, tool-based path.</li>
+  </ul>
+</section>
+
+<section id="embeddings">
+  <h2>6 · Embeddings turn text into searchable vectors</h2>
+  <p>
+    <em>Why it matters:</em> retrieval is nearest-neighbor search over vectors.
+    The rig-specific decisions are <em>which text</em> is embedded and <em>which
+    model</em> embeds the query.
+  </p>
+  <figure>
+  <svg viewBox="0 0 780 320" role="img" aria-label="Documents and queries are embedded into one vector space, then compared">
+    <defs>
+      <marker id="arw3" markerWidth="10" markerHeight="10" refX="8" refY="3.5" orient="auto">
+        <path d="M0,0 L8,3.5 L0,7 Z" style="fill:var(--muted)" />
+      </marker>
+    </defs>
+    <g font-family="sans-serif" text-anchor="middle">
+      <rect x="10" y="25" width="150" height="84" rx="10" style="fill:var(--surface);stroke:var(--blue)" stroke-width="1.5" />
+      <text x="85" y="57" font-size="15" style="fill:var(--text-strong)">documents</text>
+      <text x="85" y="80" font-size="12" style="fill:var(--muted)">#[embed] fields</text>
+
+      <rect x="185" y="25" width="185" height="84" rx="10" style="fill:var(--surface);stroke:var(--green)" stroke-width="1.5" />
+      <text x="277" y="57" font-size="14" style="fill:var(--text-strong)">EmbeddingsBuilder</text>
+      <text x="277" y="80" font-size="12" style="fill:var(--muted)">batch → vectors</text>
+
+      <rect x="395" y="25" width="150" height="84" rx="10" style="fill:var(--surface);stroke:var(--violet)" stroke-width="1.5" />
+      <text x="470" y="57" font-size="15" style="fill:var(--text-strong)">embedding model</text>
+      <text x="470" y="80" font-size="12" style="fill:var(--muted)">text → vector</text>
+
+      <rect x="570" y="15" width="200" height="104" rx="10" style="fill:var(--bg-alt);stroke:var(--border)" stroke-width="1.5" />
+      <text x="670" y="45" font-size="14" style="fill:var(--text-strong)">InMemoryVectorStore</text>
+      <text x="670" y="67" font-size="12" style="fill:var(--muted)">(document, vectors)</text>
+      <text x="670" y="89" font-size="12" style="fill:var(--muted)">.index(model)</text>
+
+      <rect x="10" y="205" width="150" height="84" rx="10" style="fill:var(--surface);stroke:var(--blue)" stroke-width="1.5" />
+      <text x="85" y="237" font-size="15" style="fill:var(--text-strong)">query / prompt</text>
+      <text x="85" y="260" font-size="12" style="fill:var(--muted)">plain text</text>
+
+      <rect x="395" y="205" width="150" height="84" rx="10" style="fill:var(--surface);stroke:var(--violet)" stroke-width="1.5" />
+      <text x="470" y="237" font-size="14" style="fill:var(--text-strong)">same model</text>
+      <text x="470" y="260" font-size="12" style="fill:var(--muted)">same space</text>
+
+      <rect x="570" y="205" width="200" height="84" rx="10" style="fill:var(--surface);stroke:var(--cyan)" stroke-width="1.5" />
+      <text x="670" y="237" font-size="15" style="fill:var(--text-strong)">top_n(query)</text>
+      <text x="670" y="260" font-size="12" style="fill:var(--muted)">ranked docs + scores</text>
+
+      <line x1="160" y1="67" x2="183" y2="67" stroke-width="2" marker-end="url(#arw3)" style="stroke:var(--muted)" />
+      <line x1="370" y1="67" x2="393" y2="67" stroke-width="2" marker-end="url(#arw3)" style="stroke:var(--muted)" />
+      <line x1="545" y1="67" x2="568" y2="67" stroke-width="2" marker-end="url(#arw3)" style="stroke:var(--muted)" />
+
+      <line x1="160" y1="247" x2="393" y2="247" stroke-width="2" marker-end="url(#arw3)" style="stroke:var(--muted)" />
+      <line x1="545" y1="247" x2="568" y2="247" stroke-width="2" marker-end="url(#arw3)" style="stroke:var(--muted)" />
+      <path d="M670,119 L670,203" fill="none" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arw3)" style="stroke:var(--muted)" />
+      <text x="683" y="165" font-size="12" style="fill:var(--muted)" text-anchor="start">index</text>
+    </g>
+  </svg>
+  <figcaption>Documents and queries must be embedded by the <em>same</em> model; similarity is only meaningful inside one vector space.</figcaption>
+</figure>
+  <p class="snippet-src">src/main.rs:44-49</p>
+<div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="1,4-5">// `#[embed]` chooses which fields become the text that gets embedded.
+#[derive(Debug, Clone, Serialize, Deserialize, Embed)]
+struct Note {
+    #[embed]
+    text: String,
+}</code></pre>
+</div>
+  <p class="snippet-src">src/main.rs:221-241</p>
+<div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="3-12,14-18">    // 5. Embeddings -&gt; vector store -&gt; similarity search. `top_n` embeds the
+    //    query with the index's model, then ranks the stored documents.
+    let notes = vec![
+        Note { text: "Rust's ownership model prevents data races at compile time.".to_owned() },
+        Note { text: "The borrow checker tracks references and their lifetimes.".to_owned() },
+        Note { text: "Sourdough needs a warm kitchen and a lot of patience.".to_owned() },
+    ];
+    let embeddings = EmbeddingsBuilder::new(embedder())
+        .documents(notes)?
+        .build()
+        .await?;
+    let index = InMemoryVectorStore::from_documents(embeddings).index(embedder());
+
+    let request = VectorSearchRequest::builder()
+        .query("How does Rust avoid data races?")
+        .samples(1)
+        .build();
+    let hits = index.top_n::&lt;Note&gt;(request).await?;
+    for hit in &amp;hits {
+        println!("\nretrieved (score {:.3}): {}", hit.score, hit.document.text);
+    }</code></pre>
+</div>
+  <ul>
+    <li><code>#[embed]</code> selects the fields; the derive implements <code>Embed</code>, which feeds them through a <code>TextEmbedder</code>.</li>
+    <li><code>EmbeddingsBuilder</code> batches documents (respecting the model's batch capability) and returns <code>(document, Vec&lt;Embedding&gt;)</code> pairs.</li>
+    <li><code>InMemoryVectorStore::from_documents</code> stores payload plus vectors; <code>.index(model)</code> binds the embedder used for queries; <code>top_n</code> embeds the query, ranks, and returns <code>score, id, document</code>.</li>
+    <li>Build-time and query-time embeddings must come from the <strong>same model and dimensions</strong>. The offline <code>TinyEmbedder</code> exists only to keep the demo deterministic; in production use a real embedding model such as <code>OpenAI::from_env()?.embedding(...)</code> for both.</li>
+    <li>A <code>VectorStoreIndex</code> also implements <code>Tool</code>, so you can hand the model a <code>search_vector_store</code> tool instead of injecting context. That is a design choice, not the only RAG path.</li>
+  </ul>
+</section>
+
+<section id="rag">
+  <h2>7 · RAG is context injection before the call</h2>
+  <p>
+    <em>Why it matters:</em> rig's RAG is not a special model or a separate API.
+    It is a hook that rewrites the request, which is exactly why it composes with
+    agents, tools, and extractors.
+  </p>
+  <figure>
+  <svg viewBox="0 0 820 320" role="img" aria-label="dynamic_context embeds the prompt, retrieves documents, and appends them to the request before the model call">
+    <defs>
+      <marker id="arw4" markerWidth="10" markerHeight="10" refX="8" refY="3.5" orient="auto">
+        <path d="M0,0 L8,3.5 L0,7 Z" style="fill:var(--muted)" />
+      </marker>
+    </defs>
+    <g font-family="sans-serif" text-anchor="middle">
+      <rect x="10" y="25" width="150" height="82" rx="10" style="fill:var(--surface);stroke:var(--blue)" stroke-width="1.5" />
+      <text x="85" y="56" font-size="15" style="fill:var(--text-strong)">prompt</text>
+      <text x="85" y="79" font-size="12" style="fill:var(--muted)">the question</text>
+
+      <rect x="185" y="25" width="150" height="82" rx="10" style="fill:var(--surface);stroke:var(--violet)" stroke-width="1.5" />
+      <text x="260" y="56" font-size="15" style="fill:var(--text-strong)">embed query</text>
+      <text x="260" y="79" font-size="12" style="fill:var(--muted)">index's model</text>
+
+      <rect x="360" y="25" width="170" height="82" rx="10" style="fill:var(--surface);stroke:var(--cyan)" stroke-width="1.5" />
+      <text x="445" y="56" font-size="15" style="fill:var(--text-strong)">index.top_n</text>
+      <text x="445" y="79" font-size="12" style="fill:var(--muted)">retrieve samples</text>
+
+      <rect x="555" y="15" width="255" height="102" rx="10" style="fill:var(--bg-alt);stroke:var(--yellow)" stroke-width="1.5" />
+      <text x="682" y="45" font-size="15" style="fill:var(--text-strong)">retrieved documents</text>
+      <text x="682" y="67" font-size="12" style="fill:var(--muted)">appended to the request</text>
+      <text x="682" y="89" font-size="11.5" style="fill:var(--muted)">&lt;file id: doc0&gt; … &lt;/file&gt;</text>
+
+      <rect x="140" y="205" width="300" height="82" rx="10" style="fill:var(--surface);stroke:var(--green)" stroke-width="1.5" />
+      <text x="290" y="236" font-size="15" style="fill:var(--text-strong)">prepared completion request</text>
+      <text x="290" y="259" font-size="12" style="fill:var(--muted)">system + context + question</text>
+
+      <rect x="470" y="205" width="200" height="82" rx="10" style="fill:var(--surface);stroke:var(--cyan)" stroke-width="1.5" />
+      <text x="570" y="236" font-size="15" style="fill:var(--text-strong)">model turn</text>
+      <text x="570" y="259" font-size="12" style="fill:var(--muted)">sees context + question</text>
+
+      <line x1="160" y1="66" x2="183" y2="66" stroke-width="2" marker-end="url(#arw4)" style="stroke:var(--muted)" />
+      <line x1="335" y1="66" x2="358" y2="66" stroke-width="2" marker-end="url(#arw4)" style="stroke:var(--muted)" />
+      <line x1="530" y1="66" x2="553" y2="66" stroke-width="2" marker-end="url(#arw4)" style="stroke:var(--muted)" />
+
+      <path d="M682,117 L682,150 L290,150 L290,203" fill="none" stroke-width="2" marker-end="url(#arw4)" style="stroke:var(--muted)" />
+      <line x1="440" y1="246" x2="468" y2="246" stroke-width="2" marker-end="url(#arw4)" style="stroke:var(--muted)" />
+    </g>
+  </svg>
+  <figcaption><code>dynamic_context</code> is a request-preparation hook: retrieval runs before every model call, so the model never sees the question without its context.</figcaption>
+</figure>
+  <p class="snippet-src">src/main.rs:243-267</p>
+<div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust" data-mark="3-6,10-11">    // 6. RAG is a hook on request preparation: before each model call the
+    //    runtime embeds the prompt, retrieves documents, and appends them.
+    let rag_model = client.completion(deepseek::DEEPSEEK_FLASH);
+    let rag_agent = AgentBuilder::new(rag_model)
+        .preamble("Answer using only the provided context.")
+        .dynamic_context(1, index)
+        .build();
+    let rag_log = RequestLog::default();
+    let answer = rag_agent
+        .prompt("How does Rust avoid data races?")
+        .add_hook(rag_log.clone())
+        .await?;
+    println!("\nrag answer: {}", answer.output());
+    println!("completion calls: {}", answer.requests());
+    println!("what the rag model actually received:");
+    let rag_request = &amp;rag_log.requests()[0];
+    for document in &amp;rag_request.documents {
+        println!(
+            "  context   | &lt;file id: {}&gt; {:?}",
+            document.id, document.text
+        );
+    }
+    for message in &amp;rag_request.chat_history {
+        println!("  {}", describe(message.as_ref()));
+    }</code></pre>
+</div>
+  <ul>
+    <li><code>dynamic_context(samples, index)</code> registers a completion-call hook. Before each model call it embeds the prompt, retrieves <code>samples</code> documents, and adds them to the request's context documents.</li>
+    <li>The logged RAG request shows the result: the ownership note is in the prepared request's <code>documents</code>, and the provider wire renders it as <code>&lt;file id: doc0&gt;…&lt;/file&gt;</code> before the actual question.</li>
+    <li><code>.context("...")</code> is the static version; <code>dynamic_context</code> is query-dependent. Both are request preparation, so every provider sees the same behavior.</li>
+    <li>It runs on every turn, so a multi-turn tool loop can retrieve again after tool results. Retrieval quality is bounded by the corpus and the embedding model — a vague prompt retrieves vague context.</li>
+  </ul>
+</section>
+
+<section id="real-provider">
+  <h2>8 · Swap providers at the seam</h2>
+  <p>
+    <em>Why it matters:</em> the whole point of the wire/transport seam is that
+    this is the only change. The agent, tools, extractor, and RAG code are
+    untouched.
+  </p>
+  <p>The example already builds DeepSeek, so the seam is visible in every capability: chat, extraction, and RAG all come from one <code>deepseek::from_env()?</code> client. To use OpenAI instead, set <code>OPENAI_API_KEY</code> and replace those constructors with this function (add it next to the example's tool and call it from <code>#[tokio::main]</code>):</p>
+  <div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust">use rig::prelude::*;
+use rig::providers::openai::{self, OpenAI};
+
+// `Multiply` and `Addition` are generated by `#[rig_tool]` in the example.
+async fn real_main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let model = OpenAI::from_env()?.completion(openai::GPT_5_2);
+    let agent = AgentBuilder::new(model)
+        .preamble("You are a careful calculator. Call the multiply or addition tool for every calculation.")
+        .tool(Multiply)
+        .tool(Addition)
+        .default_max_turns(4)
+        .build();
+
+    let answer = agent.prompt("What is 6 times 7?").await?;
+    println!("{}", answer.output());
+    Ok(())
+}</code></pre>
+</div>
+  <ul>
+    <li>DeepSeek reads <code>DEEPSEEK_API_KEY</code> (the example loads <code>.env</code> with <code>dotenvy</code>) and defaults to <code>https://api.deepseek.com</code>. <code>DEEPSEEK_FLASH</code> is the unversioned alias for the latest Flash model — DeepSeek-V4.1-Flash at the time of writing.</li>
+    <li>The tool value is still <code>Multiply</code>; the preamble and run settings are identical. Only the client/model constructor changed.</li>
+    <li>Embeddings use the same seam, and the build-time and query-time models must match:</li>
+  </ul>
+  <div class="code-block">
+  <button class="copy-btn" type="button">Copy</button>
+  <pre><code class="language-rust">let embedder = OpenAI::from_env()?.embedding(openai::TEXT_EMBEDDING_3_SMALL, None);
+
+// Build the index with the same embedding model you will query it with.
+let embeddings = EmbeddingsBuilder::new(embedder)
+    .documents(notes)?
+    .build()
+    .await?;
+let index = InMemoryVectorStore::from_documents(embeddings).index(
+    OpenAI::from_env()?.embedding(openai::TEXT_EMBEDDING_3_SMALL, None),
+);</code></pre>
+</div>
+  <ul>
+    <li>The setup command enables <code>reqwest</code> and <code>rustls</code> so <code>from_env()</code> has a transport. The default <code>rig</code> features already include <code>reqwest</code>; we turned defaults off only to avoid pulling the CLI binary.</li>
+    <li>Other providers use the same shape (<code>providers::anthropic::Anthropic</code>, Gemini, Ollama, …). The catalog can also connect by <code>vendor/model</code> string.</li>
+    <li>The example pairs a real chat provider with an offline embedding stand-in. For production, also pair a real embedding model with a vector store companion crate (LanceDB, Qdrant, SQLite, MongoDB, …).</li>
+  </ul>
+</section>
+
+<section id="pitfalls">
+  <h2>Common pitfalls</h2>
+  <ul>
+    <li><strong>"The model is the agent."</strong> A bare model does one call. The loop, tools, history, and budgets live in the agent runtime.</li>
+    <li><strong>"A turn is one question."</strong> A turn is one <em>model call</em>. Tool use spends turns, and the default budget is 1 — raise <code>max_turns</code> or set <code>default_max_turns</code>.</li>
+    <li><strong>"Tool arguments are strings I parse."</strong> rig deserializes them into the typed <code>Args</code> struct; the schema and the type come from the same function. Do not hand-parse JSON.</li>
+    <li><strong>"Tool errors abort the run."</strong> A tool that runs and returns <code>Err</code> comes back as an error tool result the model can react to. A call that cannot be dispatched (unknown tool, bad arguments) follows the invalid-call policy, which defaults to failing the run.</li>
+    <li><strong>"Structured output is just a prompt."</strong> The extractor forces a <code>submit</code> tool with a generated schema; a prose reply is not an extraction.</li>
+    <li><strong>"Embeddings are interchangeable."</strong> Build and query with the same model and dimensions; scores only mean something inside one vector space.</li>
+    <li><strong>"RAG is a tool the model calls."</strong> <code>dynamic_context</code> injects documents before the call. Letting the model call the index as a tool is a different design (the index implements <code>Tool</code>).</li>
+    <li><strong>"Provider code leaks everywhere."</strong> Build the provider at the edge and pass models/agents around. Put provider-specific knobs in <code>additional_params</code> or typed provider options.</li>
+  </ul>
+</section>
+
+<section id="takeaways">
+  <h2>Key Takeaways</h2>
+  <p>
+    A rig model is a wire bound to a transport, and every provider speaks the
+    same <code>CompletionRequest</code>/response contract. An agent is a bounded
+    loop that spends turns on model calls and tool round-trips; structured output
+    and RAG are both just careful request preparation (a forced <code>submit</code>
+    tool and injected context documents). Because the seams are request-shaped,
+    swapping DeepSeek for OpenAI — or the in-memory store for a real vector
+    database — leaves the rest of your program unchanged.
+  </p>
+</section>
+
+<footer>
+  <p>Built for rig <strong>0.47.1</strong> (Rust edition 2024; the crate requires rustc 1.97.1+). The example calls DeepSeek's <code>deepseek-flash</code> for chat, extraction, and RAG; embeddings stay offline so retrieval is reproducible. Set <code>DEEPSEEK_API_KEY</code> to run it.</p>
+</footer>
+      </main>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/prism.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-rust.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+    <script>
+(function () {
+        var btn = document.getElementById("theme-toggle");
+        function current() {
+          return (
+            document.documentElement.getAttribute("data-theme") ||
+            (window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light")
+          );
+        }
+        function update() {
+          if (btn)
+            btn.textContent =
+              current() === "dark" ? "\u2600 Light" : "\u263E Dark";
+        }
+        function set(t) {
+          document.documentElement.setAttribute("data-theme", t);
+          try {
+            localStorage.setItem("theme", t);
+          } catch (e) {}
+          update();
+        }
+        if (btn)
+          btn.addEventListener("click", function () {
+            set(current() === "dark" ? "light" : "dark");
+          });
+        update();
+      })();
+
+      document.querySelectorAll(".copy-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var block = btn.closest(".code-block");
+          var code = block ? block.querySelector("code") : null;
+          if (!code) return;
+          var text = code.textContent;
+          function done() {
+            btn.textContent = "Copied!";
+            setTimeout(function () {
+              btn.textContent = "Copy";
+            }, 1200);
+          }
+          function fallback() {
+            var r = document.createRange();
+            r.selectNodeContents(code);
+            var s = window.getSelection();
+            s.removeAllRanges();
+            s.addRange(r);
+            try {
+              document.execCommand("copy");
+              done();
+            } catch (e) {}
+            s.removeAllRanges();
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(fallback);
+          } else {
+            fallback();
+          }
+        });
+      });
+
+      // Re-apply <mark> emphasis after Prism has rewritten the code HTML.
+      function applyMarks() {
+        document.querySelectorAll("code[data-mark]").forEach(function (code) {
+          if (!code.dataset.mark) return;
+          code.innerHTML = code.innerHTML
+            .split('<mark class="hl">').join('')
+            .split('</mark>').join('');
+          var set = new Set();
+          code.dataset.mark.split(",").forEach(function (p) {
+            var m = p.trim().match(/^(\d+)(?:-(\d+))?$/);
+            if (!m) return;
+            var a = parseInt(m[1], 10);
+            var b = m[2] ? parseInt(m[2], 10) : a;
+            for (var i = a; i <= b; i++) set.add(i);
+          });
+          var lines = code.innerHTML.split("\n");
+          code.innerHTML = lines
+            .map(function (ln, idx) {
+              return set.has(idx + 1)
+                ? '<mark class="hl">' + ln + "</mark>"
+                : ln;
+            })
+            .join("\n");
+        });
+      }
+      if (window.Prism && Prism.highlightAll) {
+        Promise.resolve(Prism.highlightAll()).then(applyMarks, applyMarks);
+        setTimeout(applyMarks, 0);
+        setTimeout(applyMarks, 250);
+        setTimeout(applyMarks, 800);
+        window.addEventListener("load", function () { setTimeout(applyMarks, 0); });
+      } else {
+        applyMarks();
+      }
+    </script>
+  </body>
+</html>
