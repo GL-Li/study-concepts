@@ -1,0 +1,1240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Azure App Service — Tutorial</title>
+    <script>
+      // Set the theme before first paint to avoid a flash of the wrong palette.
+      try {
+        var t = localStorage.getItem("theme");
+        if (t) document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
+    <style>
+      :root {
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+
+        --bg: #fdf6e3;          /* base3 */
+        --bg-alt: #eee8d5;      /* base2 */
+        --bg-code: #f5eeda;
+        --fg: #657b83;          /* base00 */
+        --fg-strong: #586e75;   /* base01 */
+        --muted: #93a1a1;       /* base1 */
+        --border: #d9d1b8;
+        --accent: #268bd2;      /* blue */
+        --accent-strong: #1a6fa8;
+        --mark-bg: #f3e5ab;
+        --good: #859900;
+        --shadow: rgba(0, 43, 54, 0.10);
+
+        --tok-comment: #93a1a1;
+        --tok-keyword: #859900;
+        --tok-string: #2aa198;
+        --tok-number: #d33682;
+        --tok-function: #268bd2;
+        --tok-variable: #cb4b16;
+        --tok-operator: #859900;
+        --tok-builtin: #6c71c4;
+
+        color-scheme: light;
+      }
+
+      :root[data-theme="dark"] {
+        --bg: #002b36;          /* base03 */
+        --bg-alt: #073642;      /* base02 */
+        --bg-code: #04303b;
+        --fg: #93a1a1;          /* base1 */
+        --fg-strong: #eee8d5;   /* base2 */
+        --muted: #586e75;       /* base01 */
+        --border: #0f4655;
+        --accent: #5bb6e8;
+        --accent-strong: #7fc4ee;
+        --mark-bg: #0b4a5a;
+        --good: #b3c34a;
+        --shadow: rgba(0, 0, 0, 0.35);
+
+        --tok-comment: #586e75;
+        --tok-keyword: #b3c34a;
+        --tok-string: #2aa198;
+        --tok-number: #d33682;
+        --tok-function: #5bb6e8;
+        --tok-variable: #cb6b3a;
+        --tok-operator: #b3c34a;
+        --tok-builtin: #a99be0;
+
+        color-scheme: dark;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #002b36;
+          --bg-alt: #073642;
+          --bg-code: #04303b;
+          --fg: #93a1a1;
+          --fg-strong: #eee8d5;
+          --muted: #586e75;
+          --border: #0f4655;
+          --accent: #5bb6e8;
+          --accent-strong: #7fc4ee;
+          --mark-bg: #0b4a5a;
+          --good: #b3c34a;
+          --shadow: rgba(0, 0, 0, 0.35);
+          --tok-comment: #586e75;
+          --tok-keyword: #b3c34a;
+          --tok-string: #2aa198;
+          --tok-number: #d33682;
+          --tok-function: #5bb6e8;
+          --tok-variable: #cb6b3a;
+          --tok-operator: #b3c34a;
+          --tok-builtin: #a99be0;
+          color-scheme: dark;
+        }
+      }
+
+      * { box-sizing: border-box; }
+
+      html { scroll-behavior: smooth; }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .wrap {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        gap: 2.5rem;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 1.5rem;
+      }
+
+      /* ---------- Sidebar / TOC ---------- */
+      .sidebar {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100vh;
+        overflow-y: auto;
+        padding: 1.5rem 0.5rem 2rem 0;
+        border-right: 1px solid var(--border);
+      }
+
+      .sidebar .brand {
+        font-weight: 700;
+        color: var(--fg-strong);
+        font-size: 0.95rem;
+        letter-spacing: 0.02em;
+        margin-bottom: 0.25rem;
+      }
+      .sidebar .brand span { color: var(--accent); }
+
+      #theme-toggle {
+        margin: 0.8rem 0 1.2rem;
+        width: 100%;
+        padding: 0.45rem 0.6rem;
+        font: inherit;
+        font-size: 0.82rem;
+        color: var(--fg-strong);
+        background: var(--bg-alt);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      #theme-toggle:hover { border-color: var(--accent); }
+
+      .sidebar nav { display: flex; flex-direction: column; gap: 0.1rem; }
+      .sidebar nav a {
+        color: var(--fg);
+        text-decoration: none;
+        font-size: 0.86rem;
+        padding: 0.3rem 0.55rem;
+        border-radius: 6px;
+        border-left: 2px solid transparent;
+      }
+      .sidebar nav a:hover {
+        background: var(--bg-alt);
+        color: var(--fg-strong);
+        border-left-color: var(--accent);
+      }
+      .sidebar nav .grp {
+        margin-top: 0.7rem;
+        padding: 0 0.55rem;
+        font-size: 0.68rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+
+      /* ---------- Main content ---------- */
+      main {
+        min-width: 0;
+        max-width: 860px;
+        padding: 2.5rem 0 5rem;
+      }
+
+      header.doc { margin-bottom: 1.5rem; }
+      header.doc h1 {
+        font-size: 2.1rem;
+        line-height: 1.2;
+        color: var(--fg-strong);
+        margin: 0 0 0.4rem;
+      }
+      header.doc p.lede {
+        font-size: 1.08rem;
+        color: var(--fg);
+        margin: 0;
+        max-width: 62ch;
+      }
+      header.doc .chips { margin-top: 0.9rem; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+      .chip {
+        font-size: 0.72rem;
+        color: var(--fg-strong);
+        background: var(--bg-alt);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 0.15rem 0.6rem;
+      }
+
+      section { margin: 2.6rem 0; scroll-margin-top: 1rem; }
+      h2 {
+        font-size: 1.5rem;
+        color: var(--fg-strong);
+        margin: 0 0 0.5rem;
+        padding-bottom: 0.35rem;
+        border-bottom: 1px solid var(--border);
+        scroll-margin-top: 1rem;
+      }
+      h3 { color: var(--fg-strong); margin: 1.4rem 0 0.4rem; font-size: 1.1rem; }
+      p { margin: 0.6rem 0; }
+      .why {
+        font-size: 0.95rem;
+        color: var(--accent-strong);
+        font-style: italic;
+        margin: 0.2rem 0 0.8rem;
+      }
+      a { color: var(--accent); }
+
+      ul { padding-left: 1.25rem; }
+      li { margin: 0.3rem 0; }
+
+      /* ---------- Callouts ---------- */
+      .callout {
+        border-left: 4px solid var(--accent);
+        background: var(--bg-alt);
+        padding: 0.75rem 1rem;
+        border-radius: 0 8px 8px 0;
+        margin: 1rem 0;
+        font-size: 0.93rem;
+      }
+      .callout strong { color: var(--fg-strong); }
+      .callout.warn { border-left-color: var(--tok-variable); }
+      .callout.tip { border-left-color: var(--good); }
+
+      /* ---------- Code ---------- */
+      .code-label {
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        color: var(--muted);
+        margin: 1rem 0 0.35rem;
+        letter-spacing: 0.02em;
+      }
+      .code-wrap { position: relative; margin: 0.35rem 0 1rem; }
+
+      pre {
+        margin: 0;
+        background: var(--bg-code);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 2.2rem 1.1rem 1.1rem;
+        overflow-x: auto;
+        box-shadow: 0 1px 2px var(--shadow);
+      }
+      pre code {
+        font-family: var(--mono);
+        font-size: 0.85rem;
+        line-height: 1.55;
+        color: var(--fg-strong);
+        background: none;
+        white-space: pre;
+      }
+      mark {
+        background: var(--mark-bg);
+        color: inherit;
+        padding: 0.05em 0.15em;
+        border-radius: 3px;
+      }
+      th mark, td mark { background: var(--mark-bg); }
+
+      .copy-btn {
+        position: absolute;
+        top: 0.55rem;
+        right: 0.55rem;
+        z-index: 2;
+        font-family: var(--sans);
+        font-size: 0.72rem;
+        color: var(--fg-strong);
+        background: var(--bg-alt);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 0.22rem 0.6rem;
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease;
+      }
+      .copy-btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+      .copy-btn.done { border-color: var(--good); color: var(--good); }
+
+      /* ---------- Tables ---------- */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0;
+        font-size: 0.9rem;
+      }
+      th, td {
+        text-align: left;
+        padding: 0.5rem 0.7rem;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th { color: var(--fg-strong); background: var(--bg-alt); font-weight: 600; }
+      tbody tr:hover { background: var(--bg-alt); }
+      td code, th code, p code, li code {
+        font-family: var(--mono);
+        font-size: 0.85em;
+        background: var(--bg-alt);
+        padding: 0.08em 0.35em;
+        border-radius: 4px;
+        color: var(--fg-strong);
+      }
+
+      /* ---------- Figures / diagrams ---------- */
+      figure {
+        margin: 1.1rem 0;
+        padding: 1rem;
+        background: var(--bg-alt);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+      }
+      figure svg { display: block; width: 100%; height: auto; }
+      figcaption {
+        font-size: 0.8rem;
+        color: var(--muted);
+        margin-top: 0.6rem;
+        text-align: center;
+      }
+
+      .diagram text { fill: var(--fg-strong); font-family: var(--sans); font-size: 12px; }
+      .diagram .sub { fill: var(--muted); font-size: 10.5px; }
+      .diagram .accent { fill: var(--accent-strong); font-weight: 600; }
+      .diagram .box { fill: var(--bg); stroke: var(--accent); stroke-width: 1.5; }
+      .diagram .zone { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .diagram .arrow { stroke: var(--accent); stroke-width: 2; fill: none; }
+      .diagram .thin { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+
+      /* ---------- Prism tokens using scheme variables ---------- */
+      .token.comment, .token.prolog, .token.doctype, .token.cdata { color: var(--tok-comment); font-style: italic; }
+      .token.punctuation { color: var(--fg); }
+      .token.property, .token.tag, .token.boolean, .token.number, .token.constant, .token.symbol { color: var(--tok-number); }
+      .token.selector, .token.attr-name, .token.string, .token.char, .token.builtin, .token.inserted { color: var(--tok-string); }
+      .token.operator, .token.entity, .token.url { color: var(--tok-operator); }
+      .token.atrule, .token.attr-value, .token.keyword { color: var(--tok-keyword); }
+      .token.function, .token.class-name { color: var(--tok-function); }
+      .token.regex, .token.important, .token.variable { color: var(--tok-variable); }
+
+      /* ---------- Footer / takeaways ---------- */
+      .takeaways {
+        background: var(--bg-alt);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1rem 1.2rem;
+      }
+      footer.doc {
+        margin-top: 3rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      /* ---------- Responsive ---------- */
+      @media (max-width: 820px) {
+        .wrap {
+          grid-template-columns: 1fr;
+          gap: 0;
+          padding: 0 1.1rem;
+        }
+        .sidebar {
+          position: static;
+          height: auto;
+          overflow: visible;
+          border-right: none;
+          border-bottom: 1px solid var(--border);
+          padding-bottom: 1rem;
+        }
+        .sidebar nav { flex-direction: row; flex-wrap: wrap; }
+        .sidebar nav .grp { display: none; }
+        main { padding-top: 1.5rem; }
+        header.doc h1 { font-size: 1.7rem; }
+      }
+
+      /* ---------- Print ---------- */
+      @media print {
+        :root {
+          --bg: #ffffff; --bg-alt: #f4f4f4; --bg-code: #f7f7f7;
+          --fg: #222; --fg-strong: #000; --muted: #555; --border: #ccc;
+          --accent: #0b5c8a; --accent-strong: #0b5c8a; --mark-bg: #fff2a8;
+          --shadow: transparent; color-scheme: light;
+        }
+        .wrap { display: block; max-width: none; padding: 0; }
+        .sidebar, #theme-toggle, .copy-btn { display: none !important; }
+        main { max-width: none; padding: 0; }
+        a { color: #0b5c8a; text-decoration: underline; }
+        pre { border: 1px solid #ccc; box-shadow: none; white-space: pre-wrap; }
+        figure, table, pre, .callout, .takeaways { break-inside: avoid; }
+        h1, h2, h3 { break-after: avoid; }
+        mark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <aside class="sidebar">
+        <div class="brand">Azure <span>App Service</span></div>
+        <button id="theme-toggle" type="button">Toggle theme</button>
+        <nav>
+          <a href="#how-to-use">How to Use</a>
+          <a href="#what-you-learn">What You'll Learn</a>
+          <a href="#example">The Example</a>
+          <div class="grp">Concepts</div>
+          <a href="#what-is-app-service">1. What App Service is</a>
+          <a href="#app-service-plan">2. The App Service plan</a>
+          <a href="#web-app-runtime">3. The web app &amp; runtime</a>
+          <a href="#your-web-server">4. Your app is a web server</a>
+          <a href="#app-settings">5. App settings</a>
+          <a href="#deploy">6. Deploying code</a>
+          <a href="#health-checks">7. Health &amp; warm-up</a>
+          <a href="#scaling">8. Scaling up &amp; out</a>
+          <a href="#slots">9. Deployment slots</a>
+          <a href="#logging">10. Logs &amp; monitoring</a>
+          <div class="grp">Wrap-up</div>
+          <a href="#pitfalls">Common pitfalls</a>
+          <a href="#takeaways">Key Takeaways</a>
+        </nav>
+      </aside>
+
+      <main>
+        <header class="doc">
+          <h1>Azure App Service</h1>
+          <p class="lede">
+            Deploy a small Python web app to a fully managed PaaS host — create the
+            plan, push code, configure it with app settings, then scale and swap slots
+            with zero downtime.
+          </p>
+          <div class="chips">
+            <span class="chip">PaaS</span>
+            <span class="chip">Python + FastAPI</span>
+            <span class="chip">uv</span>
+            <span class="chip">Azure CLI</span>
+            <span class="chip">~40 lines of code</span>
+          </div>
+        </header>
+
+        <!-- ================= HOW TO USE ================= -->
+        <section id="how-to-use">
+          <h2>How to Use</h2>
+          <p>
+            The runnable example is a tiny FastAPI app. You can run it locally first;
+            then the same folder deploys to Azure App Service. You only need
+            <code>uv</code> (and, for the cloud steps, an Azure subscription with the
+            Azure CLI installed).
+          </p>
+
+          <div class="code-label">local setup &amp; run (uv manages the project)</div>
+          <div class="code-wrap">
+            <pre><code class="language-bash">uv init --bare --name azure-appservice-demo
+uv add fastapi uvicorn gunicorn
+# create app.py with the code from "The Example" section
+
+# development server (auto-reloads):
+uv run uvicorn app:app --reload
+
+# production-style locally, same as Azure:
+uv run gunicorn -w 2 -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8000 app:app</code></pre>
+          </div>
+
+          <div class="code-label">expected output (in another terminal)</div>
+          <div class="code-wrap">
+            <pre><code class="language-bash">$ curl http://localhost:8000/
+{"greeting":"Hello from local dev","version":"dev","site":"local",
+ "hostname":"...","time":"2026-..."}
+
+$ curl http://localhost:8000/health
+{"status":"ok"}
+
+$ curl -o /dev/null -w "%{http_code}\n" http://localhost:8000/docs
+200</code></pre>
+          </div>
+
+          <p>
+            <strong>What to observe:</strong> the app reads configuration from
+            environment variables, binds to <code>0.0.0.0</code> on the port it is
+            given, and exposes a <code>/health</code> route. Those three habits are
+            exactly what make an app "App Service ready".
+          </p>
+
+          <div class="callout tip">
+            <strong>Cloud steps are optional to follow along.</strong> The local app
+            runs with zero Azure setup. The Azure CLI commands in the later sections
+            are what you run when you actually deploy — they cost a little money, so
+            clean up with <code>az group delete</code> when done.
+          </div>
+        </section>
+
+        <!-- ================= WHAT YOU'LL LEARN ================= -->
+        <section id="what-you-learn">
+          <h2>What You'll Learn</h2>
+          <ul>
+            <li>What "PaaS" means and where App Service sits among Azure resources (region, resource group).</li>
+            <li>How an <strong>App Service plan</strong> is the compute you pay for, and how it relates to a web app.</li>
+            <li>How to create a Linux Python web app and pick a runtime version with the Azure CLI.</li>
+            <li>Why your app must be an HTTP server that binds <code>0.0.0.0</code> and serves on the platform's port.</li>
+            <li>How <strong>app settings</strong> become environment variables at startup.</li>
+            <li>How code is deployed and built by Oryx (dependency detection with <code>uv.lock</code>).</li>
+            <li>How health checks and warm-up prevent downtime.</li>
+            <li>The difference between <strong>scaling up</strong> (bigger SKU) and <strong>scaling out</strong> (more instances).</li>
+            <li>How <strong>deployment slots</strong> + a swap give you zero-downtime releases and instant rollback.</li>
+            <li>Where to find logs and how to stream them.</li>
+          </ul>
+        </section>
+
+        <!-- ================= THE EXAMPLE ================= -->
+        <section id="example">
+          <h2>The Example</h2>
+          <p>
+            One file. It reads config from the environment, exposes a JSON response that
+            reveals which instance answered, and has a health endpoint.
+          </p>
+          <div class="code-label">app.py</div>
+          <div class="code-wrap">
+            <pre><code class="language-python">import os
+import socket
+from datetime import datetime, timezone
+
+from fastapi import FastAPI
+
+app = FastAPI()
+
+# App settings reach the code as environment variables, injected at startup.
+GREETING = os.environ.get("GREETING", "Hello from local dev")
+APP_VERSION = os.environ.get("APP_VERSION", "dev")
+
+
+@app.get("/")
+def index():
+    # Every field here is something Azure fills in for you at runtime.
+    return {
+        "greeting": GREETING,
+        "version": APP_VERSION,
+        "site": os.environ.get("WEBSITE_SITE_NAME", "local"),
+        "hostname": socket.gethostname(),  # which instance answered
+        "time": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/health")
+def health():
+    # Health checks and slot warm-up ping this path.
+    return {"status": "ok"}
+
+
+if __name__ == "__main__":
+    # Local dev only. On App Service, gunicorn + uvicorn workers serve `app:app`.
+    import uvicorn
+
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run(app, host="0.0.0.0", port=port)</code></pre>
+          </div>
+
+          <div class="callout">
+            <strong>Why <code>app.py</code> and <code>app</code>?</strong>
+            FastAPI apps are ASGI objects served by Uvicorn. We name the object
+            <code>app</code> so the startup target is simply <code>app:app</code>
+            (Python 3.14 even auto-detects FastAPI). Naming it this way keeps the
+            startup command short and predictable.
+          </div>
+
+          <div class="callout tip">
+            <strong>FastAPI bonus:</strong> the app automatically serves interactive
+            Swagger docs at <code>/docs</code> and an OpenAPI schema at
+            <code>/openapi.json</code> — no extra code. They work on App Service too.
+          </div>
+        </section>
+
+        <!-- ================= CONCEPT 1 ================= -->
+        <section id="what-is-app-service">
+          <h2>1. What App Service is (and where it fits)</h2>
+          <p class="why">Why it matters: App Service is a PaaS — you own the code, Microsoft owns the servers, OS, patches, and web server.</p>
+
+          <p>
+            With containers you already know the idea of "an app plus its runtime in a
+            box." App Service takes that box <em>and the machine it runs on</em> off your
+            hands. You hand it code (or a container), and Azure runs it behind a load
+            balancer with HTTPS, restarts it if it crashes, and gives you a hostname.
+          </p>
+
+          <figure class="diagram">
+            <svg viewBox="0 0 720 250" role="img" aria-label="Client reaches App Service through a front end; the web app runs instances on an App Service plan inside a resource group and region.">
+              <defs>
+                <marker id="a1" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                  <path d="M0,0 L8,3 L0,6 Z" fill="var(--accent)"/>
+                </marker>
+              </defs>
+
+              <!-- resource group / region frame -->
+              <rect class="zone" x="150" y="20" width="556" height="212" rx="12"/>
+              <text class="sub" x="166" y="40">Resource group · Region (e.g. East US)</text>
+
+              <!-- client -->
+              <rect class="box" x="14" y="104" width="108" height="56" rx="8"/>
+              <text x="68" y="128" text-anchor="middle">Browser /</text>
+              <text x="68" y="145" text-anchor="middle">API client</text>
+
+              <!-- front end -->
+              <rect class="box" x="170" y="104" width="126" height="56" rx="8"/>
+              <text x="233" y="128" text-anchor="middle">Front end</text>
+              <text class="sub" x="233" y="145" text-anchor="middle">HTTPS · routing</text>
+
+              <line class="arrow" x1="124" y1="132" x2="168" y2="132" marker-end="url(#a1)"/>
+              <line class="arrow" x1="298" y1="132" x2="338" y2="132" marker-end="url(#a1)"/>
+
+              <!-- app service web app zone -->
+              <rect class="zone" x="342" y="52" width="352" height="150" rx="10"/>
+              <text class="sub" x="358" y="70">App Service web app (Linux, Python)</text>
+
+              <rect class="box" x="362" y="82" width="312" height="30" rx="6"/>
+              <text x="374" y="102">Instance 1 · gunicorn → app.py</text>
+              <rect class="box" x="362" y="120" width="312" height="30" rx="6"/>
+              <text x="374" y="140">Instance 2 · gunicorn → app.py</text>
+              <rect class="box" x="362" y="158" width="312" height="30" rx="6"/>
+              <text x="374" y="178">Instance N · gunicorn → app.py</text>
+
+              <text class="accent" x="356" y="232">App Service plan: the VMs (SKU) all these instances share</text>
+            </svg>
+            <figcaption>Requests hit an Azure front end, which terminates TLS and routes to instances running your app on the plan.</figcaption>
+          </figure>
+
+          <ul>
+            <li><strong>Subscription</strong> — billing boundary.</li>
+            <li><strong>Resource group</strong> — a folder that groups related resources so you can manage/delete them together.</li>
+            <li><strong>Region</strong> — the datacenter location; pick one near your users.</li>
+            <li><strong>Web app</strong> — the resource representing your site at <code>https://&lt;name&gt;.azurewebsites.net</code>.</li>
+          </ul>
+
+          <div class="callout">
+            <strong>Coming from containers:</strong> App Service can also run a <em>custom
+            container</em> ("Web App for Containers"). But for a normal Python app you can
+            skip the Dockerfile — App Service builds and runs it for you.
+          </div>
+        </section>
+
+        <!-- ================= CONCEPT 2 ================= -->
+        <section id="app-service-plan">
+          <h2>2. The App Service plan (the compute)</h2>
+          <p class="why">Why it matters: the plan is what you actually pay for. The web app is "free"; the plan's SKU sets CPU, memory, and features.</p>
+
+          <p>
+            A <strong>plan</strong> is a set of machines. Every web app is assigned to one
+            plan and runs on its machines. Multiple apps can share a plan — which is cheap
+            but means they share CPU. The <strong>SKU</strong> (pricing tier) is the main
+            decision.
+          </p>
+
+          <table>
+            <thead>
+              <tr><th>SKU</th><th>Typical use</th><th>Notes</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>F1</code> (Free)</td><td>Learning</td><td>Shared, sleeps when idle, limited CPU.</td></tr>
+              <tr><td><code>B1</code> (Basic)</td><td>Dev / small sites</td><td>Dedicated, no deployment slots.</td></tr>
+              <tr><td><code>S1</code> (Standard)</td><td>Production-lite</td><td>Autoscale + <strong>deployment slots</strong>.</td></tr>
+              <tr><td><code>P0v3</code>/<code>P1v3</code> (Premium)</td><td>Serious workloads</td><td>More CPU/RAM, more slots, bigger scale.</td></tr>
+            </tbody>
+          </table>
+
+          <div class="code-label">create a Linux plan (B1 for a first deploy)</div>
+          <div class="code-wrap">
+            <pre><code class="language-bash">az group create --name rg-appservice-demo --location eastus
+
+az appservice plan create \
+  --name asp-demo \
+  --resource-group rg-appservice-demo \
+  --sku B1 --is-linux</code></pre>
+          </div>
+
+          <ul>
+            <li><code>--is-linux</code> is required for Python — Python on App Service runs only on Linux.</li>
+            <li>Changing SKU later is "scaling up" (next concepts); you can do it without redeploying.</li>
+            <li>Slots need Standard or higher, so pick <code>S1</code> if you want to follow the slots section.</li>
+          </ul>
+        </section>
+
+        <!-- ================= CONCEPT 3 ================= -->
+        <section id="web-app-runtime">
+          <h2>3. The web app &amp; runtime</h2>
+          <p class="why">Why it matters: the web app is the resource that owns your hostname and code; the runtime decides which Python + web server image it uses.</p>
+
+          <p>
+            You create a web app <em>on</em> a plan and pick a runtime stack. The runtime is
+            a prebuilt Linux image containing Python and the servers we need. For a FastAPI
+            app you also set a startup command — the app name must be globally unique
+            because it becomes the DNS name.
+          </p>
+
+          <div class="code-label">create the web app</div>
+          <div class="code-wrap">
+            <pre><code class="language-bash">az webapp create \
+  --name &lt;YOUR-APP-NAME&gt; \
+  --resource-group rg-appservice-demo \
+  --plan asp-demo \
+  --runtime "PYTHON:3.14"
+
+# see which Python versions are available:
+az webapp list-runtimes --os linux | grep PYTHON</code></pre>
+          </div>
+
+          <ul>
+            <li>The URL is <code>https://&lt;YOUR-APP-NAME&gt;.azurewebsites.net</code>. HTTPS is handled at the edge for free.</li>
+            <li>Pick a runtime version that satisfies your project's <code>requires-python</code>.</li>
+            <li>Python 3.14 auto-detects FastAPI; on 3.13 and earlier set a startup command (see section 6).</li>
+            <li>The <code>WEBSITE_SITE_NAME</code> env var is set for you — the example echoes it.</li>
+          </ul>
+        </section>
+
+        <!-- ================= CONCEPT 4 ================= -->
+        <section id="your-web-server">
+          <h2>4. Your app is a web server</h2>
+          <p class="why">Why it matters: App Service forwards HTTP to a port inside the container. If your app doesn't listen on the right host/port, requests never arrive.</p>
+
+          <p>
+            The front end speaks HTTP to your process. On Linux Python images, Gunicorn
+            runs your FastAPI app with Uvicorn workers, bound to
+            <code>0.0.0.0:8000</code>. Two rules:
+          </p>
+
+          <figure class="diagram">
+            <svg viewBox="0 0 720 170" role="img" aria-label="Azure front end forwards HTTP to gunicorn with uvicorn workers on 0.0.0.0:8000, which runs the FastAPI app object.">
+              <defs>
+                <marker id="a2" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                  <path d="M0,0 L8,3 L0,6 Z" fill="var(--accent)"/>
+                </marker>
+              </defs>
+              <rect class="box" x="14" y="56" width="150" height="56" rx="8"/>
+              <text x="89" y="80" text-anchor="middle">Azure front end</text>
+              <text class="sub" x="89" y="97" text-anchor="middle">public :443</text>
+
+              <rect class="box" x="212" y="56" width="188" height="56" rx="8"/>
+              <text x="306" y="80" text-anchor="middle">Gunicorn + Uvicorn</text>
+              <text class="sub" x="306" y="97" text-anchor="middle">--bind 0.0.0.0:8000</text>
+
+              <rect class="box" x="448" y="56" width="150" height="56" rx="8"/>
+              <text x="523" y="80" text-anchor="middle">FastAPI app</text>
+              <text class="sub" x="523" y="97" text-anchor="middle">app = FastAPI()</text>
+
+              <line class="arrow" x1="164" y1="84" x2="210" y2="84" marker-end="url(#a2)"/>
+              <line class="arrow" x1="400" y1="84" x2="446" y2="84" marker-end="url(#a2)"/>
+
+              <text class="sub" x="360" y="140" text-anchor="middle">Bind all interfaces (0.0.0.0), not just 127.0.0.1 — otherwise the platform can't reach you.</text>
+            </svg>
+            <figcaption>The platform routes to port 8000; Gunicorn must bind every interface so traffic from outside the container arrives.</figcaption>
+          </figure>
+
+          <div class="code-label">app.py:32-37 — local entrypoint; Azure uses gunicorn + uvicorn instead</div>
+          <div class="code-wrap">
+            <pre><code class="language-python">if __name__ == "__main__":
+    # Local dev only. On App Service, gunicorn + uvicorn workers serve `app:app`.
+    import uvicorn
+
+    port = int(os.environ.get("PORT", 8000))
+    <mark>uvicorn.run(app, host="0.0.0.0", port=port)</mark></code></pre>
+          </div>
+
+          <ul>
+            <li><code>uvicorn.run(...)</code> boots a single dev process — handy locally, but not how Azure runs it.</li>
+            <li>On App Service, Gunicorn manages Uvicorn worker processes bound to <code>0.0.0.0</code>.</li>
+            <li>Binding <code>127.0.0.1</code> is the classic mistake: it works locally but the platform can't connect.</li>
+          </ul>
+        </section>
+
+        <!-- ================= CONCEPT 5 ================= -->
+        <section id="app-settings">
+          <h2>5. App settings = environment variables</h2>
+          <p class="why">Why it matters: config changes shouldn't require a redeploy. App settings let the same codebase run with different values per environment.</p>
+
+          <p>
+            Anything you set in the portal (or via CLI) under "App settings" is injected
+            into your process as an environment variable at startup. Your code reads it
+            with <code>os.environ</code>, exactly like local env vars. Because the
+            environment is injected at boot, changing a setting restarts the app.
+          </p>
+
+          <figure class="diagram">
+            <svg viewBox="0 0 720 130" role="img" aria-label="App settings and connection strings are injected as environment variables into the app process, read with os.environ.">
+              <defs>
+                <marker id="a3" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                  <path d="M0,0 L8,3 L0,6 Z" fill="var(--accent)"/>
+                </marker>
+              </defs>
+              <rect class="box" x="14" y="34" width="196" height="62" rx="8"/>
+              <text x="112" y="58" text-anchor="middle">App settings (cloud)</text>
+              <text class="sub" x="112" y="76" text-anchor="middle">GREETING · APP_VERSION</text>
+
+              <rect class="box" x="262" y="34" width="196" height="62" rx="8"/>
+              <text x="360" y="58" text-anchor="middle">Environment variables</text>
+              <text class="sub" x="360" y="76" text-anchor="middle">injected at startup</text>
+
+              <rect class="box" x="510" y="34" width="196" height="62" rx="8"/>
+              <text x="608" y="58" text-anchor="middle">os.environ.get(...)</text>
+              <text class="sub" x="608" y="76" text-anchor="middle">read by your code</text>
+
+              <line class="arrow" x1="210" y1="65" x2="260" y2="65" marker-end="url(#a3)"/>
+              <line class="arrow" x1="458" y1="65" x2="508" y2="65" marker-end="url(#a3)"/>
+            </svg>
+            <figcaption>The same mechanism works locally (a <code>.env</code> or exported vars) and in Azure (app settings).</figcaption>
+          </figure>
+
+          <div class="code-label">app.py:9-11 — config read once at startup</div>
+          <div class="code-wrap">
+            <pre><code class="language-python"># App settings reach the code as environment variables, injected at startup.
+<mark>GREETING = os.environ.get("GREETING", "Hello from local dev")</mark>
+APP_VERSION = os.environ.get("APP_VERSION", "dev")</code></pre>
+          </div>
+
+          <div class="code-label">set app settings with the CLI</div>
+          <div class="code-wrap">
+            <pre><code class="language-bash">az webapp config appsettings set \
+  --name &lt;YOUR-APP-NAME&gt; \
+  --resource-group rg-appservice-demo \
+  --settings GREETING="Hello from Azure" APP_VERSION="v1"</code></pre>
+          </div>
+
+          <ul>
+            <li>Defaults in code (<code>.get("GREETING", ...)</code>) let the app run locally with no settings.</li>
+            <li>App settings are stored encrypted at rest; for real secrets prefer <strong>Key Vault references</strong>.</li>
+            <li>Names may contain only letters, digits, dots, and underscores.</li>
+          </ul>
+
+          <div class="callout tip">
+            <strong>Tip:</strong> use <code>az webapp config appsettings list</code> to see
+            current values, and remember a change triggers a restart — so read config at
+            module load (as the example does).
+          </div>
+        </section>
+
+        <!-- ================= CONCEPT 6 ================= -->
+        <section id="deploy">
+          <h2>6. Deploying code (build &amp; release)</h2>
+          <p class="why">Why it matters: "deploy" is two steps — a build (install dependencies) and a release (start your server). App Service does both for you.</p>
+
+          <p>
+            The simplest local → cloud path is a ZIP deploy. You flip on
+            <code>SCM_DO_BUILD_DURING_DEPLOYMENT</code>, and Azure's build system
+            (<strong>Oryx</strong>) installs your dependencies, then starts the app.
+            Oryx understands <code>requirements.txt</code>, <code>pyproject.toml</code>, and
+            <code>setup.py</code>.
+          </p>
+
+          <figure class="diagram">
+            <svg viewBox="0 0 720 170" role="img" aria-label="Deployment pipeline: local code is zipped, uploaded with az webapp deploy, built by Oryx which installs dependencies, then run by gunicorn and served at a URL.">
+              <defs>
+                <marker id="a4" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                  <path d="M0,0 L8,3 L0,6 Z" fill="var(--accent)"/>
+                </marker>
+              </defs>
+              <rect class="box" x="10" y="48" width="128" height="66" rx="8"/>
+              <text x="74" y="74" text-anchor="middle">Local code</text>
+              <text class="sub" x="74" y="91" text-anchor="middle">app.py + uv.lock</text>
+
+              <rect class="box" x="166" y="48" width="128" height="66" rx="8"/>
+              <text x="230" y="74" text-anchor="middle">zip + upload</text>
+              <text class="sub" x="230" y="91" text-anchor="middle">az webapp deploy</text>
+
+              <rect class="box" x="322" y="48" width="128" height="66" rx="8"/>
+              <text x="386" y="74" text-anchor="middle">Oryx build</text>
+              <text class="sub" x="386" y="91" text-anchor="middle">uv install</text>
+
+              <rect class="box" x="478" y="48" width="100" height="66" rx="8"/>
+              <text x="528" y="74" text-anchor="middle">Gunicorn</text>
+              <text class="sub" x="528" y="91" text-anchor="middle">app:app</text>
+
+              <rect class="box" x="606" y="48" width="104" height="66" rx="8"/>
+              <text x="658" y="74" text-anchor="middle">Live URL</text>
+              <text class="sub" x="658" y="91" text-anchor="middle">azurewebsites.net</text>
+
+              <line class="arrow" x1="138" y1="81" x2="164" y2="81" marker-end="url(#a4)"/>
+              <line class="arrow" x1="294" y1="81" x2="320" y2="81" marker-end="url(#a4)"/>
+              <line class="arrow" x1="450" y1="81" x2="476" y2="81" marker-end="url(#a4)"/>
+              <line class="arrow" x1="578" y1="81" x2="604" y2="81" marker-end="url(#a4)"/>
+              <text class="sub" x="360" y="140" text-anchor="middle">Build and run happen in different containers — always use relative paths.</text>
+            </svg>
+            <figcaption>Oryx builds once during deploy; the runtime container then starts Gunicorn with Uvicorn workers. Dependency files must sit at the project root.</figcaption>
+          </figure>
+
+          <div class="code-label">dependencies — Oryx detects pyproject.toml + uv.lock and uses uv</div>
+          <div class="code-wrap">
+            <pre><code class="language-toml">[project]
+name = "azure-appservice-demo"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.166.0",
+    "gunicorn>=27.0.1",
+    "uvicorn>=0.56.0",
+]</code></pre>
+          </div>
+
+          <div class="code-label">deploy end to end</div>
+          <div class="code-wrap">
+            <pre><code class="language-bash"># enable build-on-deploy so Oryx installs dependencies
+az webapp config appsettings set \
+  --name &lt;YOUR-APP-NAME&gt; --resource-group rg-appservice-demo \
+  --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true
+
+# tell App Service how to start a FastAPI app (gunicorn + uvicorn workers)
+az webapp config set \
+  --name &lt;YOUR-APP-NAME&gt; --resource-group rg-appservice-demo \
+  --startup-file "gunicorn -w 2 -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8000 app:app"
+
+# zip the project (exclude the local venv and caches)
+zip -r app.zip . -x '.venv/*' '.git/*' '__pycache__/*' '*.log' 'app.zip'
+
+# upload + build + release
+az webapp deploy \
+  --name &lt;YOUR-APP-NAME&gt; --resource-group rg-appservice-demo \
+  --src-path app.zip --type zip</code></pre>
+          </div>
+
+          <ul>
+            <li>The ZIP must contain <code>pyproject.toml</code> <em>and</em> <code>uv.lock</code> (or a <code>requirements.txt</code>) at the root.</li>
+            <li>Never ship your local <code>.venv</code> — it isn't portable; Oryx creates its own.</li>
+            <li>If the build log says "Could not find setup.py or requirements.txt", generate one: <code>uv export --format requirements-txt --no-hashes &gt; requirements.txt</code>.</li>
+            <li>For repeatable releases, wire the same folder to GitHub Actions (continuous deployment) instead of zipping by hand.</li>
+          </ul>
+
+          <div class="callout warn">
+            <strong>Startup command for FastAPI.</strong> Python 3.14 can auto-detect
+            FastAPI, but setting it explicitly is portable and gives you control over
+            workers. The Gunicorn server manages Uvicorn worker processes via
+            <code>-k uvicorn.workers.UvicornWorker</code> and targets <code>app:app</code>.
+          </div>
+        </section>
+
+        <!-- ================= CONCEPT 7 ================= -->
+        <section id="health-checks">
+          <h2>7. Health checks &amp; warm-up</h2>
+          <p class="why">Why it matters: a running process isn't the same as a healthy app. A health route lets App Service detect and route around bad instances, and lets swaps wait for warm instances.</p>
+
+          <p>
+            The example's <code>/health</code> route returns quickly and touches nothing
+            external. App Service can ping it for health checks and for slot-swap warm-up,
+            so a broken instance is caught before it serves traffic.
+          </p>
+
+          <div class="code-label">app.py:26-29 — a cheap health endpoint</div>
+          <div class="code-wrap">
+            <pre><code class="language-python">@app.get("/health")
+def health():
+    # Health checks and slot warm-up ping this path.
+    <mark>return {"status": "ok"}</mark></code></pre>
+          </div>
+
+          <div class="code-label">point warm-up at the health route (app setting)</div>
+          <div class="code-wrap">
+            <pre><code class="language-bash">az webapp config appsettings set \
+  --name &lt;YOUR-APP-NAME&gt; --resource-group rg-appservice-demo \
+  --settings WEBSITE_SWAP_WARMUP_PING_PATH=/health</code></pre>
+          </div>
+
+          <ul>
+            <li>Keep health checks cheap: don't call slow databases on every ping.</li>
+            <li><code>WEBSITE_SWAP_WARMUP_PING_PATH</code> tells slot swaps which path to warm.</li>
+            <li>Health check paths are configured on the App Service "Health check" blade in the portal.</li>
+          </ul>
+        </section>
+
+        <!-- ================= CONCEPT 8 ================= -->
+        <section id="scaling">
+          <h2>8. Scaling up &amp; out</h2>
+          <p class="why">Why it matters: "up" gives each instance more power; "out" gives you more instances. They solve different problems.</p>
+
+          <figure class="diagram">
+            <svg viewBox="0 0 720 210" role="img" aria-label="Scale up replaces one small SKU with a larger SKU; scale out adds more instances behind the load balancer.">
+              <defs>
+                <marker id="a5" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                  <path d="M0,0 L8,3 L0,6 Z" fill="var(--accent)"/>
+                </marker>
+              </defs>
+
+              <!-- scale up -->
+              <text class="accent" x="20" y="26">Scale UP (bigger SKU)</text>
+              <rect class="box" x="20" y="60" width="70" height="70" rx="8"/>
+              <text x="55" y="100" text-anchor="middle">B1</text>
+              <line class="arrow" x1="96" y1="95" x2="148" y2="95" marker-end="url(#a5)"/>
+              <rect class="box" x="154" y="46" width="104" height="98" rx="8"/>
+              <text x="206" y="90" text-anchor="middle">S1</text>
+              <text class="sub" x="206" y="108" text-anchor="middle">more CPU/RAM</text>
+
+              <!-- scale out -->
+              <text class="accent" x="400" y="26">Scale OUT (more instances)</text>
+              <rect class="box" x="400" y="80" width="64" height="50" rx="8"/>
+              <text x="432" y="110" text-anchor="middle">1×</text>
+              <line class="arrow" x1="470" y1="105" x2="510" y2="105" marker-end="url(#a5)"/>
+              <rect class="box" x="516" y="44" width="64" height="42" rx="8"/>
+              <text x="548" y="70" text-anchor="middle">1×</text>
+              <rect class="box" x="516" y="94" width="64" height="42" rx="8"/>
+              <text x="548" y="120" text-anchor="middle">2×</text>
+              <rect class="box" x="516" y="144" width="64" height="42" rx="8"/>
+              <text x="548" y="170" text-anchor="middle">3×</text>
+              <text class="sub" x="548" y="198" text-anchor="middle">behind the load balancer</text>
+            </svg>
+            <figcaption>Scale up changes the plan's SKU (all apps affected); scale out changes the instance count (traffic spread across instances).</figcaption>
+          </figure>
+
+          <div class="code-label">scale up vs scale out with the CLI</div>
+          <div class="code-wrap">
+            <pre><code class="language-bash"># Scale UP: resize the whole plan (all apps on it change too)
+az appservice plan update \
+  --name asp-demo --resource-group rg-appservice-demo --sku S1
+
+# Scale OUT: add instances of every app on the plan
+az appservice plan update \
+  --name asp-demo --resource-group rg-appservice-demo --number-of-workers 3</code></pre>
+          </div>
+
+          <ul>
+            <li>Scale out only helps if the app is <strong>stateless</strong> — don't keep sessions in memory; use a shared store.</li>
+            <li>That's why the example returns <code>hostname</code>: refresh and you can watch requests land on different instances.</li>
+            <li>Autoscale (Standard+) adds/removes instances by CPU or schedule instead of a fixed count.</li>
+          </ul>
+        </section>
+
+        <!-- ================= CONCEPT 9 ================= -->
+        <section id="slots">
+          <h2>9. Deployment slots &amp; swaps</h2>
+          <p class="why">Why it matters: slots let you deploy to a warm staging clone and swap it into production with no dropped requests — and swap back to roll back instantly.</p>
+
+          <p>
+            A <strong>slot</strong> is a live app with its own hostname, sharing the same
+            plan. You deploy to <code>staging</code>, verify it, then <strong>swap</strong>:
+            Azure warms the staging instances, then flips the routing. If the new version
+            misbehaves, swap again to restore the previous production code.
+          </p>
+
+          <figure class="diagram">
+            <svg viewBox="0 0 720 200" role="img" aria-label="Production slot running v1 and a staging slot running v2 are swapped so v2 becomes production while v1 is retained for rollback.">
+              <defs>
+                <marker id="a6" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                  <path d="M0,0 L8,3 L0,6 Z" fill="var(--accent)"/>
+                </marker>
+              </defs>
+              <rect class="box" x="40" y="56" width="250" height="86" rx="10"/>
+              <text class="accent" x="165" y="84" text-anchor="middle">Production slot</text>
+              <text x="165" y="108" text-anchor="middle">app.py · version v1</text>
+              <text class="sub" x="165" y="126" text-anchor="middle">your-app.azurewebsites.net</text>
+
+              <rect class="box" x="430" y="56" width="250" height="86" rx="10"/>
+              <text class="accent" x="555" y="84" text-anchor="middle">Staging slot</text>
+              <text x="555" y="108" text-anchor="middle">app.py · version v2 (new)</text>
+              <text class="sub" x="555" y="126" text-anchor="middle">your-app-staging.azurewebsites.net</text>
+
+              <line class="arrow" x1="300" y1="88" x2="426" y2="88" marker-end="url(#a6)"/>
+              <line class="arrow" x1="426" y1="112" x2="300" y2="112" marker-end="url(#a6)"/>
+              <text x="363" y="78" text-anchor="middle">swap</text>
+              <text class="sub" x="360" y="165" text-anchor="middle">After the swap: v2 is live, v1 sits in staging → swap again to roll back.</text>
+            </svg>
+            <figcaption>Swap moves content and config between slots after warming the source, so customers never hit a cold or broken instance.</figcaption>
+          </figure>
+
+          <div class="code-label">create a slot, deploy to it, then swap</div>
+          <div class="code-wrap">
+            <pre><code class="language-bash"># needs Standard (S1) or higher
+az webapp deployment slot create \
+  --name &lt;YOUR-APP-NAME&gt; --resource-group rg-appservice-demo \
+  --slot staging --configuration-source &lt;YOUR-APP-NAME&gt;
+
+# deploy the new build to the staging slot only
+az webapp deploy \
+  --name &lt;YOUR-APP-NAME&gt; --resource-group rg-appservice-demo \
+  --slot staging --src-path app.zip --type zip
+
+# test https://&lt;YOUR-APP-NAME&gt;-staging.azurewebsites.net, then:
+az webapp deployment slot swap \
+  --name &lt;YOUR-APP-NAME&gt; --resource-group rg-appservice-demo \
+  --slot staging --target-slot production</code></pre>
+          </div>
+
+          <ul>
+            <li>Deploy to the slot by adding <code>--slot staging</code> everywhere (config, deploy, logs).</li>
+            <li>Some settings are <strong>slot-specific</strong> (never swapped) — mark them with <code>--slot-settings</code> so staging can point at a test database.</li>
+            <li>Set <code>APP_VERSION=v2</code> on staging and watch the JSON <code>version</code> field change after the swap.</li>
+          </ul>
+        </section>
+
+        <!-- ================= CONCEPT 10 ================= -->
+        <section id="logging">
+          <h2>10. Logs &amp; monitoring</h2>
+          <p class="why">Why it matters: when a deploy fails or the app misbehaves, the log stream is the fastest way to see what your process printed.</p>
+
+          <p>
+            Everything your app prints to stdout/stderr is captured. Turn on container
+            logging, then tail it live while you hit the app.
+          </p>
+
+          <div class="code-label">enable and stream logs</div>
+          <div class="code-wrap">
+            <pre><code class="language-bash">az webapp log config \
+  --name &lt;YOUR-APP-NAME&gt; --resource-group rg-appservice-demo \
+  --docker-container-logging filesystem
+
+az webapp log tail \
+  --name &lt;YOUR-APP-NAME&gt; --resource-group rg-appservice-demo</code></pre>
+          </div>
+
+          <ul>
+            <li>Build errors (bad dependencies, missing files) appear in the <strong>deployment/build</strong> logs, not the runtime stream.</li>
+            <li>For metrics, traces, and alerts, add <strong>Application Insights</strong> — it's a few clicks or one extension install.</li>
+            <li>Use the portal's <strong>Diagnose and solve problems</strong> blade for guided checks like "container crashed".</li>
+          </ul>
+        </section>
+
+        <!-- ================= PITFALLS ================= -->
+        <section id="pitfalls">
+          <h2>Common pitfalls</h2>
+          <ul>
+            <li><strong>The default app appears.</strong> App Service couldn't find your startup file — name it <code>app.py</code> and target <code>app:app</code>, or set a startup command.</li>
+            <li><strong>"Service Unavailable" after deploy.</strong> Gunicorn started but the app crashed on import — check the log stream for the traceback.</li>
+            <li><strong>Bind to <code>127.0.0.1</code>.</strong> Works locally, unreachable in Azure. Bind <code>0.0.0.0</code>.</li>
+            <li><strong>Deploying the <code>.venv</code>.</strong> It's not portable; exclude it and let Oryx build. You'll see <code>ModuleNotFoundError</code> otherwise.</li>
+            <li><strong>Dependency file not at the root.</strong> Oryx only looks at the project root for <code>requirements.txt</code>/<code>pyproject.toml</code>.</li>
+            <li><strong><code>pyproject.toml</code> without <code>uv.lock</code>.</strong> Oryx then assumes Poetry; include the lockfile to use uv.</li>
+            <li><strong>Expecting slots on Free/Basic.</strong> Deployment slots require Standard or higher.</li>
+            <li><strong>Forgetting to clean up.</strong> Run <code>az group delete --name rg-appservice-demo --no-wait --yes</code> to stop billing.</li>
+          </ul>
+        </section>
+
+        <!-- ================= TAKEAWAYS ================= -->
+        <section id="takeaways">
+          <h2>Key Takeaways</h2>
+          <div class="takeaways">
+            <p>
+              App Service is a managed PaaS: you supply a web server that binds
+              <code>0.0.0.0</code> on the platform's port, and Azure handles TLS, routing,
+              restarts, and scaling on the <strong>App Service plan</strong> you rent.
+              Configuration lives in <strong>app settings</strong> (environment variables),
+              and releases become safe because <strong>slots</strong> let you warm and swap
+              a new version into production — and swap straight back out if it fails.
+            </p>
+          </div>
+        </section>
+
+        <footer class="doc">
+          Built as a hands-on companion to the Azure App Service documentation. Costs shown
+          by SKU are illustrative; check current Azure pricing before deploying.
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      // ---- Copy buttons: wrap every <pre>, add a button as a sibling (not inside). ----
+      (function () {
+        document.querySelectorAll("pre").forEach(function (pre) {
+          var parent = pre.parentNode;
+          var wrap;
+          if (parent && parent.classList && parent.classList.contains("code-wrap")) {
+            wrap = parent; // already wrapped in the HTML source
+          } else {
+            wrap = document.createElement("div");
+            wrap.className = "code-wrap";
+            parent.insertBefore(wrap, pre);
+            wrap.appendChild(pre);
+          }
+
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "copy-btn";
+          btn.textContent = "Copy";
+          wrap.appendChild(btn);
+
+          btn.addEventListener("click", function () {
+            var text = pre.innerText.replace(/\u00a0/g, " ");
+            function done() {
+              btn.textContent = "Copied";
+              btn.classList.add("done");
+              setTimeout(function () {
+                btn.textContent = "Copy";
+                btn.classList.remove("done");
+              }, 1400);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(done, fallback);
+            } else {
+              fallback();
+            }
+            function fallback() {
+              var ta = document.createElement("textarea");
+              ta.value = text;
+              ta.style.position = "fixed";
+              ta.style.opacity = "0";
+              document.body.appendChild(ta);
+              ta.select();
+              try { document.execCommand("copy"); done(); } catch (e) {}
+              document.body.removeChild(ta);
+            }
+          });
+        });
+      })();
+
+      // ---- Theme toggle with persistence ----
+      (function () {
+        var root = document.documentElement;
+        var btn = document.getElementById("theme-toggle");
+
+        function effectiveTheme() {
+          var set = root.getAttribute("data-theme");
+          if (set === "dark" || set === "light") return set;
+          return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+
+        function label() {
+          btn.textContent = "Theme: " + (effectiveTheme() === "dark" ? "Dark" : "Light") + " (toggle)";
+        }
+
+        btn.addEventListener("click", function () {
+          var next = effectiveTheme() === "dark" ? "light" : "dark";
+          root.setAttribute("data-theme", next);
+          try { localStorage.setItem("theme", next); } catch (e) {}
+          label();
+        });
+
+        label();
+      })();
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-core.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-clike.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-python.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-toml.min.js"></script>
+    <script>
+      if (window.Prism) { Prism.highlightAll(); }
+    </script>
+  </body>
+</html>
