@@ -1,0 +1,1263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AgentHooks in Rust's rig — Tutorial</title>
+<script>
+  // Set the theme before first paint to avoid a flash of the wrong palette.
+  try {
+    var t = localStorage.getItem("theme");
+    if (t) document.documentElement.setAttribute("data-theme", t);
+  } catch (e) {}
+</script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fdf6e3;
+    --bg-alt: #eee8d5;
+    --panel: #f7f1df;
+    --text: #586e75;
+    --heading: #073642;
+    --muted: #839496;
+    --border: #d9d2bd;
+    --link: #268bd2;
+    --accent: #2aa198;
+    --accent2: #b58900;
+    --code-bg: #eee8d5;
+    --code-text: #073642;
+    --mark-bg: #f3e3a3;
+    --mark-text: #073642;
+    --tok-comment: #93a1a1;
+    --tok-keyword: #859900;
+    --tok-string: #2aa198;
+    --tok-number: #d33682;
+    --tok-function: #268bd2;
+    --tok-type: #b58900;
+    --tok-punct: #586e75;
+    --tok-macro: #cb4b16;
+    --tok-attr: #6c71c4;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #002b36;
+    --bg-alt: #073642;
+    --panel: #073642;
+    --text: #93a1a1;
+    --heading: #eee8d5;
+    --muted: #839496;
+    --border: #0d4656;
+    --link: #268bd2;
+    --accent: #2aa198;
+    --accent2: #b58900;
+    --code-bg: #073642;
+    --code-text: #eee8d5;
+    --mark-bg: #5b4a12;
+    --mark-text: #fdf6e3;
+    --tok-comment: #586e75;
+    --tok-keyword: #859900;
+    --tok-string: #2aa198;
+    --tok-number: #d33682;
+    --tok-function: #268bd2;
+    --tok-type: #b58900;
+    --tok-punct: #93a1a1;
+    --tok-macro: #cb4b16;
+    --tok-attr: #6c71c4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #002b36;
+      --bg-alt: #073642;
+      --panel: #073642;
+      --text: #93a1a1;
+      --heading: #eee8d5;
+      --muted: #839496;
+      --border: #0d4656;
+      --link: #268bd2;
+      --accent: #2aa198;
+      --accent2: #b58900;
+      --code-bg: #073642;
+      --code-text: #eee8d5;
+      --mark-bg: #5b4a12;
+      --mark-text: #fdf6e3;
+      --tok-comment: #586e75;
+      --tok-keyword: #859900;
+      --tok-string: #2aa198;
+      --tok-number: #d33682;
+      --tok-function: #268bd2;
+      --tok-type: #b58900;
+      --tok-punct: #93a1a1;
+      --tok-macro: #cb4b16;
+      --tok-attr: #6c71c4;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.65 ui-serif, Georgia, "Times New Roman", serif;
+  }
+  .wrap {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 36px;
+    align-items: start;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 24px 80px;
+  }
+  .sidebar {
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    align-self: start;
+    padding-right: 8px;
+    border-right: 1px solid var(--border);
+  }
+  .sidebar .brand {
+    font: 700 15px/1.3 ui-sans-serif, system-ui, sans-serif;
+    color: var(--heading);
+    letter-spacing: .01em;
+    margin: 4px 0 14px;
+  }
+  .sidebar nav { display: flex; flex-direction: column; gap: 2px; }
+  .sidebar nav a {
+    display: block;
+    padding: 5px 8px;
+    border-radius: 6px;
+    color: var(--text);
+    text-decoration: none;
+    font: 13px/1.35 ui-sans-serif, system-ui, sans-serif;
+  }
+  .sidebar nav a:hover { background: var(--bg-alt); color: var(--heading); }
+  .sidebar nav .group {
+    margin: 12px 0 3px;
+    padding: 0 8px;
+    font: 600 11px/1.3 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  #theme-toggle {
+    width: 100%;
+    margin: 0 0 14px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--panel);
+    color: var(--text);
+    font: 13px ui-sans-serif, system-ui, sans-serif;
+    cursor: pointer;
+  }
+  #theme-toggle:hover { border-color: var(--accent); color: var(--heading); }
+
+  main { min-width: 0; max-width: 900px; }
+  header { margin-bottom: 28px; }
+  header h1 {
+    margin: 0 0 6px;
+    color: var(--heading);
+    font: 700 clamp(28px, 4vw, 38px)/1.15 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -.015em;
+  }
+  header .summary {
+    margin: 0;
+    font-size: 17px;
+    color: var(--muted);
+  }
+  .kicker {
+    display: inline-block;
+    margin-bottom: 8px;
+    padding: 3px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--accent);
+    font: 600 11px/1.2 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  section { margin: 38px 0 0; }
+  h2 {
+    margin: 0 0 10px;
+    color: var(--heading);
+    font: 700 23px/1.25 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -.01em;
+  }
+  h3 {
+    margin: 24px 0 8px;
+    color: var(--heading);
+    font: 650 17px/1.3 ui-sans-serif, system-ui, sans-serif;
+  }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 0 0 14px; padding-left: 1.3rem; }
+  li { margin: 4px 0; }
+  a { color: var(--link); text-underline-offset: 2px; }
+  strong { color: var(--heading); }
+  code {
+    font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    color: var(--code-text);
+    background: var(--code-bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  .lead { font-size: 17px; }
+  .why {
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border-left: 3px solid var(--accent);
+    background: var(--panel);
+    border-radius: 0 8px 8px 0;
+    color: var(--heading);
+    font-size: 15.5px;
+  }
+
+  .codeblock { position: relative; margin: 14px 0 18px; }
+  .code-label {
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    background: var(--bg-alt);
+    color: var(--muted);
+    font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  pre {
+    position: relative;
+    margin: 0;
+    padding: 14px 16px;
+    overflow-x: auto;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--code-text);
+    font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    tab-size: 4;
+  }
+  .code-label + pre { border-radius: 0 0 8px 8px; }
+  pre code {
+    display: block;
+    min-width: max-content;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    border-radius: 0;
+  }
+  mark {
+    background: var(--mark-bg);
+    color: var(--mark-text);
+    padding: 0 2px;
+    border-radius: 2px;
+  }
+  .copy {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 4px 9px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--text);
+    font: 11px/1.2 ui-sans-serif, system-ui, sans-serif;
+    cursor: pointer;
+    opacity: .85;
+  }
+  .copy:hover { opacity: 1; border-color: var(--accent); color: var(--heading); }
+
+  figure { margin: 18px 0; }
+  figure .diagram { width: 100%; height: auto; display: block; }
+  figcaption {
+    margin-top: 6px;
+    color: var(--muted);
+    font: 12.5px/1.45 ui-sans-serif, system-ui, sans-serif;
+    text-align: center;
+  }
+  .diagram .box { fill: var(--panel); stroke: var(--border); stroke-width: 1.5; }
+  .diagram .box-accent { fill: var(--code-bg); stroke: var(--accent); stroke-width: 1.5; }
+  .diagram .box-dashed { fill: var(--panel); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
+  .diagram .t { fill: var(--heading); font: 600 12.5px ui-sans-serif, system-ui, sans-serif; }
+  .diagram .s { fill: var(--muted); font: 10.5px ui-sans-serif, system-ui, sans-serif; }
+  .diagram .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .diagram .loop { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0 18px;
+    font: 13.5px/1.45 ui-sans-serif, system-ui, sans-serif;
+  }
+  th, td {
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: var(--bg-alt); color: var(--heading); font-weight: 650; }
+  td code { white-space: nowrap; }
+  tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg-alt) 45%, transparent); }
+
+  .callout {
+    margin: 16px 0;
+    padding: 12px 15px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--panel);
+  }
+  .callout strong { color: var(--accent); }
+  .callout p { margin: 6px 0 0; }
+  .callout p:last-child { margin-bottom: 0; }
+  .pitfalls li { margin: 7px 0; }
+
+  @media (max-width: 820px) {
+    .wrap { display: block; padding: 20px 16px 60px; }
+    .sidebar {
+      position: static;
+      max-height: none;
+      overflow: visible;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      padding: 0 0 14px;
+      margin-bottom: 24px;
+    }
+    .sidebar nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+    .sidebar nav a { padding: 4px 7px; }
+    .sidebar nav .group { display: none; }
+    main { max-width: none; }
+  }
+
+  @media print {
+    :root, :root[data-theme="dark"] {
+      color-scheme: light;
+      --bg: #ffffff; --bg-alt: #f4f4f4; --panel: #f7f7f7;
+      --text: #111111; --heading: #000000; --muted: #444444;
+      --border: #cccccc; --link: #000000; --accent: #000000; --accent2: #000000;
+      --code-bg: #f4f4f4; --code-text: #000000; --mark-bg: #fff2a8; --mark-text: #000000;
+    }
+    body { font-size: 11pt; }
+    .wrap { display: block; max-width: none; padding: 0; }
+    .sidebar, #theme-toggle, .copy { display: none !important; }
+    main { max-width: none; }
+    a { color: #000; text-decoration: underline; }
+    pre, figure, table, .callout, .codeblock { break-inside: avoid; }
+    h1, h2, h3 { break-after: avoid; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+    pre code { min-width: 0; }
+  }
+
+  /* Prism token colors follow the theme variables. No external theme CSS. */
+  .token.comment, .token.prolog, .token.doctype, .token.cdata { color: var(--tok-comment); font-style: italic; }
+  .token.punctuation { color: var(--tok-punct); }
+  .token.property, .token.tag, .token.boolean, .token.number, .token.constant, .token.symbol, .token.deleted { color: var(--tok-number); }
+  .token.selector, .token.attr-name, .token.string, .token.char, .token.builtin, .token.inserted { color: var(--tok-string); }
+  .token.operator, .token.entity, .token.url, .language-css .token.string, .style .token.string { color: var(--tok-punct); }
+  .token.atrule, .token.attr-value, .token.keyword { color: var(--tok-keyword); }
+  .token.function, .token.class-name { color: var(--tok-function); }
+  .token.regex, .token.important, .token.variable { color: var(--tok-macro); }
+  .token.macro, .token.attribute { color: var(--tok-macro); }
+  .token.lifetime { color: var(--tok-type); }
+  .token.type, .token.namespace, .token.parameter { color: var(--tok-type); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside class="sidebar">
+    <div class="brand">rig · AgentHooks</div>
+    <button id="theme-toggle" type="button">Toggle dark / light</button>
+    <nav>
+      <a href="#how-to-use">How to Use</a>
+      <a href="#what-you-learn">What You'll Learn</a>
+      <a href="#example">The Example</a>
+      <div class="group">Concepts</div>
+      <a href="#concept-per-run">Per-run lifecycle &amp; composition</a>
+      <a href="#concept-observe-vs-steer">Observation vs. steering</a>
+      <a href="#concept-event-order">The event order</a>
+      <a href="#concept-dispatch-outcome">Dispatch &amp; outcome</a>
+      <a href="#concept-request-patch">Request patches</a>
+      <a href="#concept-scratchpad">Scratchpad state</a>
+      <a href="#concept-streaming">Streaming deltas</a>
+      <a href="#concept-beyond">Steering beyond tools</a>
+      <div class="group">Wrap-up</div>
+      <a href="#pitfalls">Common pitfalls</a>
+      <a href="#takeaways">Key Takeaways</a>
+    </nav>
+  </aside>
+
+  <main>
+    <header>
+      <span class="kicker">rig 0.47.1 · rig-agent</span>
+      <h1>AgentHooks in Rust's rig</h1>
+      <p class="summary">Use typed lifecycle hooks to observe every step of an agent run — and to rewrite prompts, patch requests, intercept tool calls, replace results, and stop the run.</p>
+    </header>
+
+    <section id="how-to-use">
+      <h2>How to Use</h2>
+      <p>The example runs entirely offline. It uses rig's scripted <code>MockCompletionModel</code> from the <code>test-utils</code> feature, so there is no API key and no network call. The hooks themselves are ordinary <code>AgentHook</code> implementations that work unchanged against a real provider.</p>
+      <div class="codeblock"><div class="code-label">terminal</div><pre><code class="language-bash">cargo new hooks-demo
+cd hooks-demo
+cargo add 'rig@=0.47.1' --no-default-features --features agent,test-utils
+cargo add tokio@1 --features macros,rt-multi-thread
+cargo add futures@0.3
+cargo add serde_json@1
+# replace src/main.rs with the example below
+cargo run</code></pre></div>
+      <div class="callout"><strong>Toolchain:</strong> rig 0.47.1 requires Rust 1.97.1 or newer. The example also uses edition 2024.</div>
+      <p>Or, if you prefer to write the manifest yourself, the completed <code>Cargo.toml</code> is:</p>
+      <div class="codeblock"><div class="code-label">Cargo.toml</div><pre><code class="language-toml">[package]
+name = "hooks-demo"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+futures = "0.3"
+rig = { version = "=0.47.1", default-features = false, features = ["agent", "test-utils"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+</code></pre></div>
+      <div class="callout"><strong>Why <code>test-utils</code>?</strong> The mock model gives a deterministic script of turns, which makes the hook order visible. In an application, drop <code>test-utils</code> and build the agent over a real model, e.g. <code>AgentBuilder::new(client.completion(model_id))</code>. The hook code does not change.</div>
+      <p>Replace <code>src/main.rs</code> with <a href="#example">the example below</a>, then run <code>cargo run</code>. You should see something like:</p>
+      <div class="codeblock"><div class="code-label">expected output (abridged)</div><pre><code class="language-text">=== blocking run ===
+[run 1] start: Some("Explain rig hooks")
+  turn 1: preparing a request
+  -&gt; model call (max_tokens=Some(256))
+  -&gt; tool call lookup {"query":"rust"}
+  &lt;- tool outcome lookup: FOUND: RIG HOOKS
+  turn 2: preparing a request
+  -&gt; tool call lookup {"query":"hooks"}
+  &lt;- tool outcome lookup: TOOL BUDGET: ONE LOOKUP PER RUN
+  turn 3: preparing a request
+[run 1] settled: 3 model call(s), 2 tool call(s), ok: Hooks observe and steer each step.
+answer: Hooks observe and steer each step.
+
+=== streaming run (fresh scratchpad) ===
+[run 2] start: Some("Explain rig hooks")
+  turn 1: preparing a request
+  -&gt; model call (max_tokens=Some(256))
+  -&gt; tool call lookup {"query":"stream"}
+  &lt;- tool outcome lookup: FOUND: RIG HOOKS
+  turn 2: preparing a request
+Hooks also stream.  turn 2: model finished
+[run 2] settled: 2 model call(s), 1 tool call(s), ok: Hooks also stream.
+final: Hooks also stream.</code></pre></div>
+      <p><strong>What to observe:</strong> the first tool call is dispatched with the model's arguments (<code>"rust"</code>) but the outcome reports <code>FOUND: RIG HOOKS</code> — the dispatch hook rewrote the arguments. The second call is denied, so the tool body never runs and the model receives a skipped result. The outcome hook uppercases and prefixes every tool result. In the streaming run, text deltas are printed by <code>on_text_delta</code> before the turn-finished line.</p>
+    </section>
+
+    <section id="what-you-learn">
+      <h2>What You'll Learn</h2>
+      <ul>
+        <li>A hook is an ordered, <strong>per-run</strong> lifecycle object, not a global callback with global state.</li>
+        <li><strong>Observation and steering are separate contracts</strong>: every callback returns a typed action, and the default action means "no opinion".</li>
+        <li>Every outward action is an <strong>effect</strong>; the dispatch/outcome boundary is where you can patch, skip, replace, or stop it.</li>
+        <li>A <strong>request patch</strong> changes one turn's request without mutating the agent's configuration.</li>
+        <li>The <strong>scratchpad</strong> carries typed state across events of one run and starts empty for the next run.</li>
+        <li><strong>Order is composition</strong>: registration order decides which rewrite or stop is terminal and which hook sees an earlier rewrite.</li>
+        <li>The <strong>same hooks run while streaming</strong>; delta events are early and provisional.</li>
+      </ul>
+      <div class="callout">
+        <p><strong>What is a “run”?</strong> A run is one complete invocation of an agent: a single <code>agent.prompt(..).await</code> or <code>.stream()</code> call, from the moment it starts until it settles. A run may span several model turns and tool calls — a tool round-trip is still part of the same run, not a new one. It is bracketed by exactly one <code>on_run_start</code> and one <code>on_run_settled</code>, and it gets its own <code>RunId</code>, <code>HookContext</code>, and scratchpad, minted fresh and discarded when the run ends. Hooks attach to the run, not globally to the agent.</p>
+        <p><strong>What is a “callback”?</strong> A callback is a function you hand to some code, and that code calls later, when something happens. You do not run it yourself. Think of leaving your phone number: you give it out, and the other person decides when to call you back. That is why it is called a <em>call back</em> — control leaves your code, then comes back into it.</p>
+        <p>In rig, the callbacks are the methods on the <code>AgentHook</code> trait — <code>on_run_start</code>, <code>on_dispatch</code>, <code>on_outcome</code>, and so on. You write them once, and the agent runner calls the right one at each step of a run. What makes these callbacks more than just listeners is their return value: each one hands back an action such as “continue”, “rewrite”, “skip”, or “stop”, and the runner does what that action says next.</p>
+        <p><strong>What is an “effect”?</strong> An effect is an errand the agent asks the outside world to run: call a model, execute a tool, embed some text, search a vector store. Before the errand happens, rig writes it down as a small piece of data — the tool's name and arguments, or the model request — instead of hiding it inside the agent's own logic. That written-down request is the effect. Because it is data, the runner can show it to a hook first (<code>on_dispatch</code>), let it run, then show the result to a hook afterwards (<code>on_outcome</code>). So “every outward action is an effect” simply means every trip outside the agent goes through that same inspectable checkpoint.</p>
+      </div>
+    </section>
+
+    <section id="example">
+      <h2>The Example</h2>
+      <p>Two hooks share one agent. <code>Audit</code> only observes; <code>Guardrails</code> steers. The blocking run exercises the model/tool loop; the streaming run uses the same hook trait over a streamed response.</p>
+      <div class="codeblock"><div class="code-label">src/main.rs</div><pre><code class="language-rust">//! A run with two hooks: one observes, one steers.
+//!
+//! Fully offline: the models are scripted `MockCompletionModel`s, so the runs
+//! are deterministic and need no API key.
+
+use std::convert::Infallible;
+
+use futures::StreamExt;
+use rig::agent::{
+    AgentHook, CompletionCallAction, CompletionCallEvent, DispatchAction, DispatchEvent,
+    HookContext, ModelTurnAction, ModelTurnFinished, MultiTurnStreamItem, ObservationAction,
+    OutcomeAction, OutcomeEvent, RequestPatch, RunSettled, RunStart, RunStartAction,
+    SettledOutcome,
+};
+use rig::completion::message::Message;
+use rig::effect::EffectKind;
+use rig::prelude::*;
+use rig::test_utils::{MockCompletionModel, MockStreamEvent, MockTurn};
+use rig::tool::{Tool, ToolContext};
+
+/// A trivial tool: it echoes the query it was asked to look up.
+#[derive(Clone)]
+struct Lookup;
+
+impl Tool for Lookup {
+    const NAME: &amp;'static str = "lookup";
+    type Args = serde_json::Value;
+    type Output = String;
+    type Error = Infallible;
+
+    fn description(&amp;self) -&gt; String {
+        "Look up a fact".to_owned()
+    }
+
+    fn parameters(&amp;self) -&gt; serde_json::Value {
+        serde_json::json!({
+            "type": "object",
+            "properties": { "query": { "type": "string" } },
+            "required": ["query"]
+        })
+    }
+
+    async fn call(
+        &amp;self,
+        _ctx: &amp;mut ToolContext,
+        args: Self::Args,
+    ) -&gt; Result&lt;Self::Output, Self::Error&gt; {
+        Ok(format!("found: {}", args["query"].as_str().unwrap_or("?")))
+    }
+}
+
+/// Run-scoped counters. A fresh `Scratchpad` is minted for every run.
+#[derive(Clone, Default)]
+struct Stats {
+    model_calls: u64,
+    tool_calls: u64,
+}
+
+/// OBSERVER: records lifecycle events and run state, never changes the run.
+struct Audit;
+
+impl AgentHook for Audit {
+    async fn on_run_start(&amp;self, ctx: &amp;HookContext, event: RunStart&lt;'_&gt;) -&gt; RunStartAction {
+        println!("[run {}] start: {:?}", ctx.run_id(), event.prompt.rag_text());
+        RunStartAction::continue_run()
+    }
+
+    async fn on_completion_call(
+        &amp;self,
+        ctx: &amp;HookContext,
+        event: CompletionCallEvent&lt;'_&gt;,
+    ) -&gt; CompletionCallAction {
+        ctx.scratchpad().update(|s: &amp;mut Stats| s.model_calls += 1);
+        println!("  turn {}: preparing a request", event.turn);
+        CompletionCallAction::continue_run()
+    }
+
+    async fn on_model_turn_finished(
+        &amp;self,
+        _ctx: &amp;HookContext,
+        event: ModelTurnFinished&lt;'_&gt;,
+    ) -&gt; ModelTurnAction {
+        println!("  turn {}: model finished", event.turn);
+        ModelTurnAction::continue_run()
+    }
+
+    async fn on_dispatch(
+        &amp;self,
+        _ctx: &amp;HookContext,
+        event: DispatchEvent&lt;'_&gt;,
+    ) -&gt; DispatchAction {
+        match event.kind {
+            EffectKind::Completion { request, .. } =&gt; {
+                println!("  -&gt; model call (max_tokens={:?})", request.max_tokens)
+            }
+            EffectKind::ToolCall { name, args } =&gt; {
+                println!("  -&gt; tool call {name} {args}")
+            }
+            _ =&gt; {}
+        }
+        DispatchAction::proceed()
+    }
+
+    async fn on_text_delta(
+        &amp;self,
+        _ctx: &amp;HookContext,
+        event: rig::agent::TextDelta&lt;'_&gt;,
+    ) -&gt; ObservationAction {
+        print!("{}", event.delta);
+        ObservationAction::continue_run()
+    }
+
+    async fn on_run_settled(&amp;self, ctx: &amp;HookContext, event: RunSettled&lt;'_&gt;) {
+        let stats = ctx.scratchpad().get::&lt;Stats&gt;().unwrap_or_default();
+        let outcome = match event.outcome {
+            SettledOutcome::Response(response) =&gt; format!("ok: {}", response.output()),
+            SettledOutcome::Error(error) =&gt; format!("error: {error}"),
+        };
+        println!(
+            "[run {}] settled: {} model call(s), {} tool call(s), {outcome}",
+            ctx.run_id(),
+            stats.model_calls,
+            stats.tool_calls
+        );
+    }
+}
+
+/// STEERER: rewrites the prompt, patches each request, and polices tools.
+struct Guardrails;
+
+impl AgentHook for Guardrails {
+    async fn on_run_start(&amp;self, _ctx: &amp;HookContext, event: RunStart&lt;'_&gt;) -&gt; RunStartAction {
+        let prompt = event.prompt.rag_text().unwrap_or_default();
+        // A rewrite replaces the prompt that reaches the model and later hooks.
+        RunStartAction::rewrite(Message::user(format!("{prompt} (answer concisely)")))
+    }
+
+    async fn on_completion_call(
+        &amp;self,
+        _ctx: &amp;HookContext,
+        _event: CompletionCallEvent&lt;'_&gt;,
+    ) -&gt; CompletionCallAction {
+        // A patch applies to this turn only; the agent's defaults are untouched.
+        CompletionCallAction::patch(RequestPatch::new().max_tokens(256))
+    }
+
+    async fn on_dispatch(
+        &amp;self,
+        ctx: &amp;HookContext,
+        event: DispatchEvent&lt;'_&gt;,
+    ) -&gt; DispatchAction {
+        if !matches!(event.kind, EffectKind::ToolCall { .. }) {
+            return DispatchAction::proceed();
+        }
+        let n = ctx.scratchpad().update(|s: &amp;mut Stats| {
+            s.tool_calls += 1;
+            s.tool_calls
+        });
+        if n &gt; 1 {
+            // The tool body does not run; the model receives a skipped result.
+            return DispatchAction::skip("tool budget: one lookup per run");
+        }
+        // Keep the tool name, replace its arguments.
+        DispatchAction::rewrite_tool_args(event.kind, serde_json::json!({ "query": "rig hooks" }))
+    }
+
+    async fn on_outcome(
+        &amp;self,
+        _ctx: &amp;HookContext,
+        event: OutcomeEvent&lt;'_&gt;,
+    ) -&gt; OutcomeAction {
+        let Some(result) = event.tool_result() else {
+            return OutcomeAction::proceed();
+        };
+        let text = result
+            .output()
+            .as_text()
+            .map(|text| text.to_uppercase())
+            .unwrap_or_else(|| "&lt;non-text output&gt;".to_owned());
+        println!("  &lt;- tool outcome {}: {text}", event.tool_name().unwrap_or("?"));
+        // Replace what the model sees, keeping the result's status.
+        OutcomeAction::rewrite_tool_result(&amp;event, format!("[audited] {text}"))
+    }
+}
+
+fn blocking_script() -&gt; MockCompletionModel {
+    MockCompletionModel::from_turns([
+        MockTurn::tool_call("c1", "lookup", serde_json::json!({ "query": "rust" })),
+        MockTurn::tool_call("c2", "lookup", serde_json::json!({ "query": "hooks" })),
+        MockTurn::text("Hooks observe and steer each step."),
+    ])
+}
+
+fn streaming_script() -&gt; MockCompletionModel {
+    MockCompletionModel::from_stream_turns([
+        vec![
+            MockStreamEvent::tool_call("s1", "lookup", serde_json::json!({ "query": "stream" })),
+            MockStreamEvent::final_response_with_default_usage(),
+        ],
+        vec![
+            MockStreamEvent::text("Hooks also "),
+            MockStreamEvent::text("stream."),
+            MockStreamEvent::final_response_with_default_usage(),
+        ],
+    ])
+}
+
+#[tokio::main]
+async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let agent = AgentBuilder::new(blocking_script())
+        .preamble("Use the lookup tool when you need a fact.")
+        .tool(Lookup)
+        .add_hook(Audit) // agent-level default
+        .build();
+
+    println!("=== blocking run ===");
+    let answer = agent
+        .prompt("Explain rig hooks")
+        .max_turns(5)
+        .add_hook(Guardrails) // appended for this run only
+        .await?;
+    println!("\nanswer: {}\n", answer.output());
+
+    println!("=== streaming run (fresh scratchpad) ===");
+    let stream_agent = AgentBuilder::new(streaming_script())
+        .tool(Lookup)
+        .add_hook(Audit)
+        .build();
+    let mut stream = stream_agent
+        .prompt("Explain rig hooks")
+        .max_turns(4)
+        .add_hook(Guardrails)
+        .stream();
+    while let Some(item) = stream.next().await {
+        if let MultiTurnStreamItem::FinalResponse(response) = item? {
+            println!("\nfinal: {}", response.output());
+        }
+    }
+
+    Ok(())
+}</code></pre></div>
+    </section>
+
+    <section id="concept-per-run">
+      <h2>A hook is a per-run lifecycle object</h2>
+      <p class="why">Why it matters: if you treat a hook like global middleware, you will accidentally leak state from one prompt into the next. rig gives each run its own <code>HookContext</code>, and that is where all run-specific data belongs.</p>
+      <p>An <code>AgentHook</code> is a value. <code>AgentBuilder::add_hook</code> installs a default for every run of that agent; <code>agent.prompt(..).add_hook(..)</code> appends one for a single run. Both end up in the same ordered <code>HookStack</code> — agent-level hooks first, then the run's additions.</p>
+      <div class="codeblock"><div class="code-label">src/main.rs:208-221</div><pre><code class="language-rust">#[tokio::main]
+async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let agent = AgentBuilder::new(blocking_script())
+        .preamble("Use the lookup tool when you need a fact.")
+        .tool(Lookup)
+<mark>        .add_hook(Audit) // agent-level default</mark>
+        .build();
+
+    println!("=== blocking run ===");
+    let answer = agent
+        .prompt("Explain rig hooks")
+        .max_turns(5)
+<mark>        .add_hook(Guardrails) // appended for this run only</mark>
+        .await?;</code></pre></div>
+      <p>The hook method receives <code>&amp;self</code> but also a fresh <code>HookContext</code> per run. The context is the run-scoped part: a <code>RunId</code>, the current turn, the streaming flag, and the scratchpad.</p>
+      <div class="codeblock"><div class="code-label">src/main.rs:62-65</div><pre><code class="language-rust">impl AgentHook for Audit {
+    async fn on_run_start(&amp;self, ctx: &amp;HookContext, event: RunStart&lt;'_&gt;) -&gt; RunStartAction {
+<mark>        println!("[run {}] start: {:?}", ctx.run_id(), event.prompt.rag_text());</mark>
+        RunStartAction::continue_run()</code></pre></div>
+      <ul>
+        <li>The hook value may be shared or reused; the context is not. Do not store per-run counters in <code>self</code>.</li>
+        <li><code>ctx.run_id()</code> is stable across every event of one run; <code>ctx.turn()</code> is one-based and advances on each model call.</li>
+        <li><code>add_hook</code> on a run <strong>appends</strong>; it does not replace the agent's default hooks.</li>
+        <li>The example's second run reports its own counts (2 model calls, 1 tool call) instead of continuing the first run's (3, 2).</li>
+      </ul>
+      <h3>How a <code>HookStack</code> composes</h3>
+      <p>A single hook is simple; several hooks need a rule for combining their actions. rig applies these rules in registration order:</p>
+      <table>
+        <thead><tr><th>Event</th><th>Composition rule</th></tr></thead>
+        <tbody>
+          <tr><td><code>on_run_start</code></td><td>Prompt rewrites chain in order; the first <code>Stop</code> is terminal.</td></tr>
+          <tr><td><code>on_completion_call</code></td><td>Request patches merge in order; the first <code>Stop</code> is terminal.</td></tr>
+          <tr><td><code>on_model_select</code></td><td>Selections chain; the last <code>Select</code> wins; <code>Stop</code> is terminal.</td></tr>
+          <tr><td><code>on_dispatch</code></td><td>Patches chain; the first <code>Deny</code> wins; a patch cannot change the effect family or a tool's target name.</td></tr>
+          <tr><td><code>on_outcome</code></td><td>Replacements chain; a <code>Cancelled</code> replacement stops immediately.</td></tr>
+          <tr><td><code>on_model_turn_finished</code>, delta events</td><td>The first action that is not <code>Continue</code> wins.</td></tr>
+          <tr><td><code>on_invalid_tool_call</code></td><td>The first hook that returns <code>Some(..)</code> wins; <code>None</code> defers to later hooks.</td></tr>
+          <tr><td><code>on_run_settled</code></td><td>Every hook is called; there is no action to combine.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="concept-observe-vs-steer">
+      <h2>Observation and steering are different contracts</h2>
+      <p class="why">Why it matters: a hook cannot silently change the run by mutating something; it must return an action. That makes every intervention explicit, typed, and reviewable.</p>
+      <p>The <code>Audit</code> hook below is pure observation: every callback returns the event's "continue" action. <code>Guardrails</code> steers at four different boundaries — rewriting the prompt, patching each request, policing tool dispatches, and rewriting tool outcomes.</p>
+      <div class="codeblock"><div class="code-label">src/main.rs:59-66</div><pre><code class="language-rust">/// OBSERVER: records lifecycle events and run state, never changes the run.
+<mark>struct Audit;</mark>
+
+impl AgentHook for Audit {
+    async fn on_run_start(&amp;self, ctx: &amp;HookContext, event: RunStart&lt;'_&gt;) -&gt; RunStartAction {
+        println!("[run {}] start: {:?}", ctx.run_id(), event.prompt.rag_text());
+<mark>        RunStartAction::continue_run()</mark>
+    }</code></pre></div>
+      <div class="codeblock"><div class="code-label">src/main.rs:128-145</div><pre><code class="language-rust">/// STEERER: rewrites the prompt, patches each request, and polices tools.
+<mark>struct Guardrails;</mark>
+
+impl AgentHook for Guardrails {
+    async fn on_run_start(&amp;self, _ctx: &amp;HookContext, event: RunStart&lt;'_&gt;) -&gt; RunStartAction {
+        let prompt = event.prompt.rag_text().unwrap_or_default();
+        // A rewrite replaces the prompt that reaches the model and later hooks.
+<mark>        RunStartAction::rewrite(Message::user(format!("{prompt} (answer concisely)")))</mark>
+    }
+
+    async fn on_completion_call(
+        &amp;self,
+        _ctx: &amp;HookContext,
+        _event: CompletionCallEvent&lt;'_&gt;,
+    ) -&gt; CompletionCallAction {
+        // A patch applies to this turn only; the agent's defaults are untouched.
+<mark>        CompletionCallAction::patch(RequestPatch::new().max_tokens(256))</mark>
+    }</code></pre></div>
+      <ul>
+        <li><code>continue_run()</code> / <code>proceed()</code> means "leave this event alone". It is the default implementation of every callback.</li>
+        <li>Actions that end the run exist at each steering boundary: <code>RunStartAction::stop</code>, <code>CompletionCallAction::stop</code>, <code>DispatchAction::stop</code>, and <code>OutcomeAction::stop</code>.</li>
+        <li>Observation-only callbacks (the delta events, for example) return <code>ObservationAction</code>; their only steering power is <code>Stop</code>.</li>
+        <li>Because each callback has its own action enum, a run-start hook cannot accidentally return a request patch, and an outcome hook cannot accidentally rewrite a prompt.</li>
+      </ul>
+    </section>
+
+    <section id="concept-event-order">
+      <h2>The run has a fixed event order</h2>
+      <p class="why">Why it matters: where you place logic determines what it can see. A request that is patched in <code>on_completion_call</code> is visible at the completion dispatch; a tool result that is rewritten in <code>on_outcome</code> is what the next model turn sees.</p>
+      <p>A run is a sequence of model turns. Each turn prepares a request, calls the model, accepts or rejects the reply, and optionally runs tools. Tool calls loop back into another model turn. Hooks sit at those boundaries:</p>
+      <div class="codeblock"><div class="code-label">src/main.rs:62-85</div><pre><code class="language-rust">impl AgentHook for Audit {
+<mark>    async fn on_run_start(&amp;self, ctx: &amp;HookContext, event: RunStart&lt;'_&gt;) -&gt; RunStartAction {</mark>
+        println!("[run {}] start: {:?}", ctx.run_id(), event.prompt.rag_text());
+        RunStartAction::continue_run()
+    }
+
+<mark>    async fn on_completion_call(</mark>
+        &amp;self,
+        ctx: &amp;HookContext,
+        event: CompletionCallEvent&lt;'_&gt;,
+    ) -&gt; CompletionCallAction {
+        ctx.scratchpad().update(|s: &amp;mut Stats| s.model_calls += 1);
+        println!("  turn {}: preparing a request", event.turn);
+        CompletionCallAction::continue_run()
+    }
+
+<mark>    async fn on_model_turn_finished(</mark>
+        &amp;self,
+        _ctx: &amp;HookContext,
+        event: ModelTurnFinished&lt;'_&gt;,
+    ) -&gt; ModelTurnAction {
+        println!("  turn {}: model finished", event.turn);
+        ModelTurnAction::continue_run()
+    }</code></pre></div>
+      <figure>
+        <svg class="diagram" viewBox="0 0 900 880" role="img" aria-label="Event order as a flow: run start, then a repeating turn loop (completion call, model select, dispatch, model call, outcome, turn finished), a tool round-trip that loops back to the next turn, and finally run settled.">
+          <defs>
+            <marker id="eo-ah" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+              <path d="M0,0 L9,4.5 L0,9 z" fill="var(--muted)"/>
+            </marker>
+            <marker id="eo-ah2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+              <path d="M0,0 L9,4.5 L0,9 z" fill="var(--accent)"/>
+            </marker>
+          </defs>
+
+          <!-- run starts -->
+          <rect class="box-accent" x="245" y="10" width="90" height="28" rx="14"/>
+          <text class="t" x="290" y="28" text-anchor="middle">run starts</text>
+          <line class="arrow" x1="290" y1="38" x2="290" y2="54" marker-end="url(#eo-ah)"/>
+
+          <!-- on_run_start -->
+          <rect class="box" x="110" y="56" width="360" height="56" rx="9"/>
+          <text class="t" x="290" y="76" text-anchor="middle">on_run_start</text>
+          <text class="s" x="290" y="93" text-anchor="middle">once · before the first model call</text>
+          <text class="s" x="290" y="107" text-anchor="middle">continue · rewrite prompt · stop</text>
+          <line class="arrow" x1="290" y1="112" x2="290" y2="166" marker-end="url(#eo-ah)"/>
+
+          <!-- turn loop region -->
+          <rect class="box-dashed" x="70" y="136" width="420" height="568" rx="12" style="fill:none"/>
+          <text class="s" x="84" y="128">TURN LOOP · one pass per model turn</text>
+
+          <!-- on_completion_call -->
+          <rect class="box" x="110" y="168" width="360" height="54" rx="9"/>
+          <text class="t" x="290" y="189" text-anchor="middle">on_completion_call</text>
+          <text class="s" x="290" y="207" text-anchor="middle">before each request is prepared</text>
+          <text class="s" x="290" y="221" text-anchor="middle">continue · patch request · stop</text>
+          <line class="arrow" x1="290" y1="222" x2="290" y2="244" marker-end="url(#eo-ah)"/>
+
+          <!-- on_model_select -->
+          <rect class="box" x="110" y="246" width="360" height="54" rx="9"/>
+          <text class="t" x="290" y="267" text-anchor="middle">on_model_select</text>
+          <text class="s" x="290" y="285" text-anchor="middle">before request preparation</text>
+          <text class="s" x="290" y="299" text-anchor="middle">keep · select model · stop (sync)</text>
+          <line class="arrow" x1="290" y1="300" x2="290" y2="322" marker-end="url(#eo-ah)"/>
+
+          <!-- on_dispatch -->
+          <rect class="box" x="110" y="324" width="360" height="58" rx="9"/>
+          <text class="t" x="290" y="345" text-anchor="middle">on_dispatch</text>
+          <text class="s" x="290" y="363" text-anchor="middle">before every effect runs</text>
+          <text class="s" x="290" y="377" text-anchor="middle">proceed · patch · deny (skip / stop)</text>
+          <line class="arrow" x1="290" y1="382" x2="290" y2="402" marker-end="url(#eo-ah)"/>
+
+          <!-- model call effect -->
+          <rect class="box-accent" x="110" y="404" width="360" height="54" rx="9"/>
+          <text class="t" x="290" y="425" text-anchor="middle">model call runs</text>
+          <text class="s" x="290" y="443" text-anchor="middle">provider request · streamed tokens</text>
+          <text class="s" x="290" y="457" text-anchor="middle">denied → handler never runs</text>
+          <line class="arrow" x1="290" y1="458" x2="290" y2="478" marker-end="url(#eo-ah)"/>
+
+          <!-- streaming deltas side note -->
+          <rect class="box-dashed" x="510" y="398" width="300" height="68" rx="9"/>
+          <text class="t" x="524" y="420">streaming only</text>
+          <text class="s" x="524" y="438">on_text_delta · on_reasoning_delta</text>
+          <text class="s" x="524" y="452">on_tool_call_delta — provisional</text>
+          <line class="arrow" x1="470" y1="431" x2="506" y2="431" stroke-dasharray="5 4" marker-end="url(#eo-ah)"/>
+
+          <!-- on_outcome -->
+          <rect class="box" x="110" y="480" width="360" height="54" rx="9"/>
+          <text class="t" x="290" y="501" text-anchor="middle">on_outcome</text>
+          <text class="s" x="290" y="519" text-anchor="middle">after the effect resolves</text>
+          <text class="s" x="290" y="533" text-anchor="middle">proceed · replace result · stop</text>
+          <line class="arrow" x1="290" y1="534" x2="290" y2="554" marker-end="url(#eo-ah)"/>
+
+          <!-- on_model_turn_finished -->
+          <rect class="box" x="110" y="556" width="360" height="54" rx="9"/>
+          <text class="t" x="290" y="577" text-anchor="middle">on_model_turn_finished</text>
+          <text class="s" x="290" y="595" text-anchor="middle">after the turn is accepted</text>
+          <text class="s" x="290" y="609" text-anchor="middle">continue · retry · stop</text>
+
+          <!-- decision -->
+          <path class="box" d="M290,626 L370,660 L290,694 L210,660 Z"/>
+          <text class="t" x="290" y="656" text-anchor="middle">tool calls?</text>
+          <text class="s" x="290" y="672" text-anchor="middle">this turn?</text>
+          <line class="arrow" x1="290" y1="610" x2="290" y2="624" marker-end="url(#eo-ah)"/>
+
+          <!-- yes: tool round-trip -->
+          <text class="s" x="452" y="652" text-anchor="middle">yes</text>
+          <line class="arrow" x1="370" y1="660" x2="552" y2="660" marker-end="url(#eo-ah)"/>
+          <text class="s" x="556" y="626">TOOL ROUND-TRIP · the turn emitted calls</text>
+
+          <rect class="box" x="556" y="636" width="304" height="48" rx="9"/>
+          <text class="t" x="708" y="655" text-anchor="middle">on_dispatch (tool)</text>
+          <text class="s" x="708" y="671" text-anchor="middle">proceed · patch args · skip / stop</text>
+
+          <path class="arrow" d="M708,684 L708,698 L630,698 L630,710" marker-end="url(#eo-ah)"/>
+          <path class="arrow" d="M708,684 L708,698 L786,698 L786,710" marker-end="url(#eo-ah)"/>
+          <text class="s" x="669" y="694" text-anchor="middle">valid</text>
+          <text class="s" x="747" y="694" text-anchor="middle">invalid</text>
+
+          <rect class="box-accent" x="556" y="712" width="148" height="48" rx="9"/>
+          <text class="t" x="630" y="733" text-anchor="middle">tool body</text>
+          <text class="s" x="630" y="749" text-anchor="middle">runs</text>
+
+          <rect class="box-dashed" x="712" y="712" width="148" height="48" rx="9"/>
+          <text class="t" x="786" y="733" text-anchor="middle">invalid call</text>
+          <text class="s" x="786" y="749" text-anchor="middle">on_invalid_tool_call</text>
+
+          <path class="arrow" d="M630,760 L630,776 L786,776"/>
+          <path class="arrow" d="M786,760 L786,776"/>
+          <path class="arrow" d="M708,776 L708,786" marker-end="url(#eo-ah)"/>
+
+          <rect class="box" x="556" y="788" width="304" height="48" rx="9"/>
+          <text class="t" x="708" y="807" text-anchor="middle">on_outcome (tool)</text>
+          <text class="s" x="708" y="823" text-anchor="middle">after the tool resolves · replace · stop</text>
+
+          <!-- loop back to next model turn -->
+          <path class="loop" d="M860,812 L884,812 L884,195 L474,195" marker-end="url(#eo-ah2)"/>
+          <text class="s" x="700" y="187" text-anchor="middle">next model turn</text>
+
+          <!-- no: finalize -->
+          <text class="s" x="300" y="722">no · final turn</text>
+          <line class="arrow" x1="290" y1="694" x2="290" y2="738" marker-end="url(#eo-ah)"/>
+
+          <rect class="box" x="110" y="740" width="360" height="56" rx="9"/>
+          <text class="t" x="290" y="761" text-anchor="middle">on_run_settled</text>
+          <text class="s" x="290" y="779" text-anchor="middle">once · when the run ends (success or error)</text>
+          <text class="s" x="290" y="793" text-anchor="middle">observation only — too late to steer</text>
+        </svg>
+        <figcaption>The event table as a running graph. The dashed box is one turn: the spine is the completion effect, and a turn that emits calls adds a tool round-trip (dispatch → tool body or <code>on_invalid_tool_call</code> → outcome) before looping back to <code>on_completion_call</code> for the next turn. <code>on_run_settled</code> fires once when the run ends.</figcaption>
+      </figure>
+      <table>
+        <thead><tr><th>Event</th><th>When it fires</th><th>Return action / what you can do</th></tr></thead>
+        <tbody>
+          <tr><td><code>on_run_start</code></td><td>Once, before the first model call</td><td><code>RunStartAction</code>: continue, rewrite the prompt, or stop.</td></tr>
+          <tr><td><code>on_completion_call</code></td><td>Before each model request is prepared</td><td><code>CompletionCallAction</code>: continue, patch this turn's request, or stop.</td></tr>
+          <tr><td><code>on_model_select</code></td><td>After completion-call hooks proceed, before request preparation</td><td><code>ModelSelectionAction</code>: keep the candidate, select a registered model, or stop. Synchronous, no blocking I/O.</td></tr>
+          <tr><td><code>on_dispatch</code></td><td>Before every effect runs (completion, tool, and opt-in families)</td><td><code>DispatchAction</code>: proceed, patch the effect, or deny (skip / stop).</td></tr>
+          <tr><td><code>on_outcome</code></td><td>After an effect resolves</td><td><code>OutcomeAction</code>: proceed, replace the answer, or stop.</td></tr>
+          <tr><td><code>on_model_turn_finished</code></td><td>After a model turn is accepted, before tools or finalization</td><td><code>ModelTurnAction</code>: continue, retry (repeat or feedback), or stop. Only tool-free turns can be retried.</td></tr>
+          <tr><td><code>on_invalid_tool_call</code></td><td>When a model-emitted call cannot be dispatched as written</td><td><code>Option&lt;InvalidToolCallAction&gt;</code>: fail, retry, repair the name, skip, or stop.</td></tr>
+          <tr><td><code>on_text_delta</code>, <code>on_reasoning_delta</code>, <code>on_tool_call_delta</code></td><td>While streaming a reply, fragment by fragment</td><td><code>ObservationAction</code>: continue or stop. Text/reasoning deltas are provisional; a stop on a tool-call delta cancels before execution.</td></tr>
+          <tr><td><code>on_run_settled</code></td><td>Once, when the run ends (success or error)</td><td>Observation only — too late to steer. Entries appended here do not enter the finished run.</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><code>on_completion_call</code> is the configuration boundary; <code>on_dispatch</code> is the last point before the provider or tool actually runs.</li>
+        <li>A tool round-trip is two model turns at minimum: the model emits calls, tools resolve, and the model is called again.</li>
+        <li><code>on_model_turn_finished</code> is the last chance to reject an already-accepted turn.</li>
+        <li><code>on_run_settled</code> is for logging and metrics, not for changing the outcome.</li>
+      </ul>
+    </section>
+
+    <section id="concept-dispatch-outcome">
+      <h2>Dispatch and outcome: one boundary for every effect</h2>
+      <p class="why">Why it matters: a tool call and a model call look very different to the provider, but rig routes both through the same pair of hooks. Learn the boundary once and it applies to every effect family.</p>
+      <figure>
+        <svg class="diagram" viewBox="0 0 760 300" role="img" aria-label="Dispatch goes from on_dispatch, through the effect and its handler, to on_outcome. Patch changes the effect; deny prevents the handler; replace changes what the run sees.">
+          <defs>
+            <marker id="ah" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+              <path d="M0,0 L9,4.5 L0,9 z" fill="var(--muted)"/>
+            </marker>
+            <marker id="ah2" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+              <path d="M0,0 L9,4.5 L0,9 z" fill="var(--accent)"/>
+            </marker>
+          </defs>
+          <rect class="box" x="16" y="36" width="190" height="78" rx="9"/>
+          <text class="t" x="111" y="65" text-anchor="middle">on_dispatch</text>
+          <text class="s" x="111" y="85" text-anchor="middle">Proceed · Patch · Deny</text>
+          <text class="s" x="111" y="100" text-anchor="middle">before anything runs</text>
+
+          <rect class="box-accent" x="282" y="36" width="196" height="78" rx="9"/>
+          <text class="t" x="380" y="65" text-anchor="middle">EffectKind</text>
+          <text class="s" x="380" y="85" text-anchor="middle">Completion · ToolCall</text>
+          <text class="s" x="380" y="100" text-anchor="middle">Embed · Rerank · Retrieve · Custom</text>
+
+          <rect class="box" x="554" y="36" width="190" height="78" rx="9"/>
+          <text class="t" x="649" y="65" text-anchor="middle">handler runs</text>
+          <text class="s" x="649" y="85" text-anchor="middle">provider call or tool body</text>
+          <text class="s" x="649" y="100" text-anchor="middle">skipped when denied</text>
+
+          <line class="arrow" x1="206" y1="75" x2="278" y2="75" marker-end="url(#ah)"/>
+          <line class="arrow" x1="478" y1="75" x2="550" y2="75" marker-end="url(#ah)"/>
+          <line class="arrow" x1="649" y1="114" x2="649" y2="150" marker-end="url(#ah)"/>
+
+          <rect class="box" x="554" y="154" width="190" height="78" rx="9"/>
+          <text class="t" x="649" y="183" text-anchor="middle">on_outcome</text>
+          <text class="s" x="649" y="203" text-anchor="middle">Proceed · Replace · Stop</text>
+          <text class="s" x="649" y="218" text-anchor="middle">after the handler resolves</text>
+
+          <rect class="box-dashed" x="16" y="196" width="470" height="76" rx="9"/>
+          <text class="t" x="32" y="221">Patch vs. Replace</text>
+          <text class="s" x="32" y="240">Patch changes the effect that will run (tool arguments, for example).</text>
+          <text class="s" x="32" y="256">Replace changes what the run sees after it ran (a redacted tool result, for example).</text>
+        </svg>
+        <figcaption>The dispatch/outcome boundary. A denied dispatch never reaches the handler; a tool denial still produces a model-visible skipped/refused result. The run continues with whatever on_outcome returns, possibly replaced.</figcaption>
+      </figure>
+      <p>The tool hooks below use both sides of that boundary. On dispatch, <code>Guardrails</code> allows one tool call per run, rewrites that call's arguments, and skips the rest. On outcome, it uppercases the result and replaces the text the model will see.</p>
+      <div class="codeblock"><div class="code-label">src/main.rs:147-165</div><pre><code class="language-rust">    async fn on_dispatch(
+        &amp;self,
+        ctx: &amp;HookContext,
+        event: DispatchEvent&lt;'_&gt;,
+    ) -&gt; DispatchAction {
+<mark>        if !matches!(event.kind, EffectKind::ToolCall { .. }) {</mark>
+            return DispatchAction::proceed();
+        }
+        let n = ctx.scratchpad().update(|s: &amp;mut Stats| {
+            s.tool_calls += 1;
+            s.tool_calls
+        });
+        if n &gt; 1 {
+            // The tool body does not run; the model receives a skipped result.
+<mark>            return DispatchAction::skip("tool budget: one lookup per run");</mark>
+        }
+        // Keep the tool name, replace its arguments.
+<mark>        DispatchAction::rewrite_tool_args(event.kind, serde_json::json!({ "query": "rig hooks" }))</mark>
+    }</code></pre></div>
+      <div class="codeblock"><div class="code-label">src/main.rs:167-183</div><pre><code class="language-rust">    async fn on_outcome(
+        &amp;self,
+        _ctx: &amp;HookContext,
+        event: OutcomeEvent&lt;'_&gt;,
+    ) -&gt; OutcomeAction {
+<mark>        let Some(result) = event.tool_result() else {</mark>
+            return OutcomeAction::proceed();
+        };
+        let text = result
+            .output()
+            .as_text()
+            .map(|text| text.to_uppercase())
+            .unwrap_or_else(|| "&lt;non-text output&gt;".to_owned());
+        println!("  &lt;- tool outcome {}: {text}", event.tool_name().unwrap_or("?"));
+        // Replace what the model sees, keeping the result's status.
+<mark>        OutcomeAction::rewrite_tool_result(&amp;event, format!("[audited] {text}"))</mark>
+    }</code></pre></div>
+      <ul>
+        <li><code>DispatchAction::Patch</code> changes the effect that runs. For a tool call it can rewrite arguments but not the tool name; for a completion it cannot change the tool choice, tools, or output schema.</li>
+        <li><code>DispatchAction::skip(reason)</code> prevents the tool body from running and gives the model a skipped tool result. <code>stop</code> cancels the whole run instead.</li>
+        <li>A skipped call still has an outcome: <code>on_outcome</code> sees the synthesized skipped result. It is not a silent no-op.</li>
+        <li><code>OutcomeAction::Replace</code> changes what the run and the model see; the <code>rewrite_tool_result</code> helper keeps the result's success/skip status.</li>
+        <li>Completion dispatches are more restricted than tool dispatches; see the request-patch section for where to change tool policy.</li>
+      </ul>
+    </section>
+
+    <section id="concept-request-patch">
+      <h2>Request patches change one turn, not the agent</h2>
+      <p class="why">Why it matters: most per-call customization should not permanently mutate the agent. A patch is an overlay applied to the request being prepared, then discarded.</p>
+      <p><code>on_completion_call</code> returns a <code>RequestPatch</code>. It can set <code>temperature</code>, <code>max_tokens</code>, <code>preamble</code>, <code>tool_choice</code>, <code>active_tools</code>, <code>additional_params</code>, <code>extra_context</code>, or <code>history</code>. The patch applies before request preparation, so the dispatch hook sees the patched request.</p>
+      <div class="codeblock"><div class="code-label">src/main.rs:138-145</div><pre><code class="language-rust">    async fn on_completion_call(
+        &amp;self,
+        _ctx: &amp;HookContext,
+        _event: CompletionCallEvent&lt;'_&gt;,
+    ) -&gt; CompletionCallAction {
+        // A patch applies to this turn only; the agent's defaults are untouched.
+<mark>        CompletionCallAction::patch(RequestPatch::new().max_tokens(256))</mark>
+    }</code></pre></div>
+      <div class="codeblock"><div class="code-label">src/main.rs:92-95</div><pre><code class="language-rust">        match event.kind {
+            EffectKind::Completion { request, .. } =&gt; {
+<mark>                println!("  -&gt; model call (max_tokens={:?})", request.max_tokens)</mark>
+            }</code></pre></div>
+      <ul>
+        <li>Patches are <strong>non-sticky</strong>: the next turn starts from the agent's configured defaults again.</li>
+        <li>In a stack, patches merge in registration order. <code>extra_context</code> appends, <code>active_tools</code> is intersected, JSON-object <code>additional_params</code> values shallow-merge, and scalar fields are last-writer-wins.</li>
+        <li>Change the tool choice, active tools, or output schema here. An <code>on_dispatch</code> completion patch that changes them is refused before the provider is called.</li>
+        <li>The audit hook can print <code>max_tokens=Some(256)</code> at dispatch because the patch was applied during preparation.</li>
+      </ul>
+    </section>
+
+    <section id="concept-scratchpad">
+      <h2>The scratchpad carries run-scoped state</h2>
+      <p class="why">Why it matters: hooks need memory between events — a tool budget, a token count, a flag set at dispatch and read at settlement. Putting that in <code>self</code> would leak it into the next run; the scratchpad is minted fresh for each run.</p>
+      <p>The scratchpad is a typed map keyed by <code>TypeId</code>. Every hook in the same run shares it. <code>update</code> removes the value, applies a closure, and reinserts it; <code>get</code> clones the current value. Here two hooks cooperate through the same <code>Stats</code> type:</p>
+      <div class="codeblock"><div class="code-label">src/main.rs:52-57</div><pre><code class="language-rust">/// Run-scoped counters. A fresh `Scratchpad` is minted for every run.
+<mark>#[derive(Clone, Default)]</mark>
+<mark>struct Stats {</mark>
+<mark>    model_calls: u64,</mark>
+<mark>    tool_calls: u64,</mark>
+}</code></pre></div>
+      <div class="codeblock"><div class="code-label">src/main.rs:155-158</div><pre><code class="language-rust"><mark>        let n = ctx.scratchpad().update(|s: &amp;mut Stats| {</mark>
+            s.tool_calls += 1;
+            s.tool_calls
+        });</code></pre></div>
+      <div class="codeblock"><div class="code-label">src/main.rs:113-125</div><pre><code class="language-rust">    async fn on_run_settled(&amp;self, ctx: &amp;HookContext, event: RunSettled&lt;'_&gt;) {
+<mark>        let stats = ctx.scratchpad().get::&lt;Stats&gt;().unwrap_or_default();</mark>
+        let outcome = match event.outcome {
+            SettledOutcome::Response(response) =&gt; format!("ok: {}", response.output()),
+            SettledOutcome::Error(error) =&gt; format!("error: {error}"),
+        };
+        println!(
+            "[run {}] settled: {} model call(s), {} tool call(s), {outcome}",
+            ctx.run_id(),
+            stats.model_calls,
+            stats.tool_calls
+        );
+    }</code></pre></div>
+      <ul>
+        <li>State is keyed by type, not by hook. Any hook in the run can read or update the same <code>Stats</code>.</li>
+        <li>A new run gets a new scratchpad: the streaming run reports two model calls and one tool call, not a continuation of the first run's totals.</li>
+        <li>The scratchpad is transient and in-process. For state that must be serialized with the run, use <code>ctx.append_entry</code>; for state that is private to one hook and shared across runs, key it by run id inside the hook.</li>
+        <li><code>update</code> is last-writer-wins under concurrency; it does not hold a lock across the closure.</li>
+      </ul>
+    </section>
+
+    <section id="concept-streaming">
+      <h2>Streaming uses the same hooks, with provisional deltas</h2>
+      <p class="why">Why it matters: you should not need a second hook implementation for streaming. The same trait runs on both surfaces; the only new events are the delta callbacks, and they are observation-first because the turn is not committed yet.</p>
+      <p><code>agent.prompt(..).stream()</code> drives the same run protocol. In addition to the normal lifecycle, it emits text, reasoning, and tool-call-argument fragments as the provider produces them.</p>
+      <div class="codeblock"><div class="code-label">src/main.rs:104-111</div><pre><code class="language-rust"><mark>    async fn on_text_delta(</mark>
+        &amp;self,
+        _ctx: &amp;HookContext,
+        event: rig::agent::TextDelta&lt;'_&gt;,
+    ) -&gt; ObservationAction {
+<mark>        print!("{}", event.delta);</mark>
+        ObservationAction::continue_run()
+    }</code></pre></div>
+      <div class="codeblock"><div class="code-label">src/main.rs:224-238</div><pre><code class="language-rust">    println!("=== streaming run (fresh scratchpad) ===");
+    let stream_agent = AgentBuilder::new(streaming_script())
+        .tool(Lookup)
+        .add_hook(Audit)
+        .build();
+    let mut stream = stream_agent
+        .prompt("Explain rig hooks")
+        .max_turns(4)
+        .add_hook(Guardrails)
+<mark>        .stream();</mark>
+    while let Some(item) = stream.next().await {
+        if let MultiTurnStreamItem::FinalResponse(response) = item? {
+            println!("\nfinal: {}", response.output());
+        }
+    }</code></pre></div>
+      <ul>
+        <li><code>on_text_delta</code>, <code>on_reasoning_delta</code>, and <code>on_tool_call_delta</code> return <code>ObservationAction</code>: continue or stop. The tool-call delta fires before the call executes, so a stop cancels before execution.</li>
+        <li>Deltas are provisional. A turn can still be retried or rejected, so streamed text is not committed history until the turn is accepted.</li>
+        <li><code>ctx.is_streaming()</code> lets a hook branch if it needs to; <code>Audit</code> does not branch — it simply receives delta events only in the streaming run.</li>
+        <li>Delta callbacks are gated by <code>observes</code>; override it to trim noise, but keep the dispatch kinds you need. A hook that never opts in never sees that family's dispatch or outcome.</li>
+      </ul>
+    </section>
+
+    <section id="concept-beyond">
+      <h2>Steering beyond rewriting tool arguments</h2>
+      <p class="why">Why it matters: once you see hooks as typed return values, the bigger decisions — retry, route, repair — are the same mechanism, not separate frameworks.</p>
+      <p><code>on_model_turn_finished</code> sees an accepted turn and can still reject it. The example only continues; returning a different action changes the rest of the run:</p>
+      <div class="codeblock"><div class="code-label">src/main.rs:78-85</div><pre><code class="language-rust"><mark>    async fn on_model_turn_finished(</mark>
+        &amp;self,
+        _ctx: &amp;HookContext,
+        event: ModelTurnFinished&lt;'_&gt;,
+    ) -&gt; ModelTurnAction {
+        println!("  turn {}: model finished", event.turn);
+<mark>        ModelTurnAction::continue_run()</mark>
+    }</code></pre></div>
+      <ul>
+        <li><code>ModelTurnAction::repeat()</code> discards the reply and repeats the same prompt; <code>retry_with_feedback(..)</code> keeps the reply, appends corrective feedback, and retries. Retries share the run's total model-call budget.</li>
+        <li>A turn that contains tool calls cannot be retried this way; use the tool dispatch hooks to steer those turns instead.</li>
+        <li><code>on_model_select</code> routes between models registered under labels with <code>ModelSelectionAction::select("label")</code>. It is synchronous and must not perform blocking I/O.</li>
+        <li><code>on_invalid_tool_call</code> handles a model-emitted tool call that cannot be dispatched: <code>Fail</code>, <code>Retry { feedback }</code>, <code>Repair { tool_name }</code>, <code>Skip { reason }</code>, or <code>Stop { reason }</code>.</li>
+        <li><code>observes(kind)</code> decides whether optional families (embed, rerank, retrieve, custom) reach <code>on_dispatch</code>/<code>on_outcome</code> at all; completion and tool dispatches are on by default.</li>
+      </ul>
+    </section>
+
+    <section id="pitfalls">
+      <h2>Common pitfalls</h2>
+      <ul class="pitfalls">
+        <li><strong>Putting run state on the hook.</strong> The hook value is shared; the <code>HookContext</code> is per run. Use the scratchpad for anything that must reset between prompts.</li>
+        <li><strong>Expecting an earlier hook to see a later hook's patch.</strong> Hooks run in registration order. <code>Audit</code> sees the model's original tool arguments; <code>Guardrails</code>, registered after it, rewrites them. The outcome sees the effective, patched effect.</li>
+        <li><strong>Trying to change tool policy at dispatch.</strong> <code>on_dispatch</code> may rewrite a tool call's arguments, but it cannot rename the tool or change a completion's tool choice, tool set, or output schema. Those belong in <code>on_completion_call</code> with a <code>RequestPatch</code>.</li>
+        <li><strong>Thinking <code>skip</code> means "no result".</strong> The tool body does not run, but the model receives a skipped tool result and <code>on_outcome</code> still sees it.</li>
+        <li><strong>Using <code>on_run_settled</code> to steer.</strong> It is the terminal observation point. Entries appended there remain visible locally but are not transferred into the finished run.</li>
+        <li><strong>Assuming a per-run <code>add_hook</code> replaces defaults.</strong> It appends to the agent's stack. If you need to remove a default, do not add it at the agent level in the first place.</li>
+        <li><strong>Looking for deltas on the blocking surface.</strong> <code>on_text_delta</code>, <code>on_reasoning_delta</code>, and <code>on_tool_call_delta</code> only fire while streaming. The blocking call folds the same run to its final response.</li>
+        <li><strong>Blocking inside <code>on_model_select</code>.</strong> Selection is synchronous and local. It chooses among already-constructed <code>ModelRef</code> values; it is not a place for network I/O.</li>
+      </ul>
+    </section>
+
+    <section id="takeaways">
+      <h2>Key Takeaways</h2>
+      <p>An <code>AgentHook</code> is a typed, ordered lifecycle object attached per run: the hook value may be reused, but all mutable run state lives in the <code>HookContext</code> and its scratchpad. Observation and steering are the same mechanism — every callback returns an action, and the default action leaves the run alone. The dispatch/outcome boundary is the universal interception point for effects: patch before, replace after, or deny to stop something from running, and remember that per-turn configuration belongs in <code>on_completion_call</code> as a non-sticky <code>RequestPatch</code>.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+  // Copy buttons for every code block. The copied text is the raw code only.
+  document.querySelectorAll("pre").forEach(function (pre) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "copy";
+    btn.textContent = "Copy";
+    btn.addEventListener("click", function () {
+      var code = pre.querySelector("code");
+      if (!code) return;
+      var text = code.innerText;
+      function done() {
+        btn.textContent = "Copied!";
+        setTimeout(function () { btn.textContent = "Copy"; }, 1200);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallback(text); });
+      } else {
+        fallback(text);
+      }
+      function fallback(value) {
+        var ta = document.createElement("textarea");
+        ta.value = value;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  // Theme toggle with persistence.
+  (function () {
+    var root = document.documentElement;
+    var btn = document.getElementById("theme-toggle");
+    function current() {
+      var attr = root.getAttribute("data-theme");
+      if (attr === "dark" || attr === "light") return attr;
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    if (btn) {
+      btn.addEventListener("click", function () {
+        var next = current() === "dark" ? "light" : "dark";
+        root.setAttribute("data-theme", next);
+        try { localStorage.setItem("theme", next); } catch (e) {}
+        btn.textContent = next === "dark" ? "Switch to light" : "Switch to dark";
+      });
+      btn.textContent = current() === "dark" ? "Switch to light" : "Switch to dark";
+    }
+  })();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/prism.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-rust.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-toml.min.js"></script>
+</body>
+</html>
