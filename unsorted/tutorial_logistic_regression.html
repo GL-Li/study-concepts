@@ -1,0 +1,1318 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Logistic Regression in R — Tutorial</title>
+    <script>
+      // Set the theme before first paint to avoid a flash of the wrong palette.
+      try {
+        var t = localStorage.getItem("theme");
+        if (t) document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fdf6e3;
+        --surface: #eee8d5;
+        --surface-2: #f5efdd;
+        --text: #586e75;
+        --text-strong: #073642;
+        --muted: #657b83;
+        --border: #d9d1ba;
+        --axis: #8b9b9e;
+        --grid: #e6dfcb;
+        --ref: #8c9ea1;
+        --link: #1e6f9f;
+        --accent: #268bd2;
+        --accent-2: #2aa198;
+        --warn: #cb4b16;
+        --bad: #dc322f;
+        --good: #859900;
+        --code-bg: #f5efdd;
+        --code-border: #ddd5bf;
+        --table-head: #eee8d5;
+        --callout-bg: #f1ebd9;
+        --mark-bg: rgba(181, 137, 0, 0.24);
+        --danger-fill: rgba(220, 50, 47, 0.09);
+        --roc-fill: rgba(38, 139, 210, 0.12);
+        --curve: #268bd2;
+        --pt0: #268bd2;
+        --pt1: #d33682;
+        --syn-comment: #7f9296;
+        --syn-keyword: #7d8c00;
+        --syn-string: #238a83;
+        --syn-number: #c52a73;
+        --syn-function: #1f6fa3;
+        --syn-operator: #5b60ad;
+        --syn-punct: #657b83;
+        --shadow: 0 1px 2px rgba(7, 54, 66, 0.06);
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #002b36;
+        --surface: #073642;
+        --surface-2: #0a3b48;
+        --text: #93a1a1;
+        --text-strong: #eee8d5;
+        --muted: #7e979d;
+        --border: #114956;
+        --axis: #5f838b;
+        --grid: #0c3f4c;
+        --ref: #74929a;
+        --link: #67bce9;
+        --accent: #3fa8dd;
+        --accent-2: #2aa198;
+        --warn: #d97a45;
+        --bad: #ef6f6c;
+        --good: #859900;
+        --code-bg: #052f3a;
+        --code-border: #124b59;
+        --table-head: #0a3b48;
+        --callout-bg: #073642;
+        --mark-bg: rgba(181, 137, 0, 0.36);
+        --danger-fill: rgba(220, 50, 47, 0.2);
+        --roc-fill: rgba(42, 161, 152, 0.16);
+        --curve: #3fa8dd;
+        --pt0: #3fa8dd;
+        --pt1: #e0609f;
+        --syn-comment: #6f8890;
+        --syn-keyword: #a3b800;
+        --syn-string: #2aa198;
+        --syn-number: #d33682;
+        --syn-function: #4fb3e8;
+        --syn-operator: #8f93e0;
+        --syn-punct: #93a1a1;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #002b36;
+          --surface: #073642;
+          --surface-2: #0a3b48;
+          --text: #93a1a1;
+          --text-strong: #eee8d5;
+          --muted: #7e979d;
+          --border: #114956;
+          --axis: #5f838b;
+          --grid: #0c3f4c;
+          --ref: #74929a;
+          --link: #67bce9;
+          --accent: #3fa8dd;
+          --accent-2: #2aa198;
+          --warn: #d97a45;
+          --bad: #ef6f6c;
+          --good: #859900;
+          --code-bg: #052f3a;
+          --code-border: #124b59;
+          --table-head: #0a3b48;
+          --callout-bg: #073642;
+          --mark-bg: rgba(181, 137, 0, 0.36);
+          --danger-fill: rgba(220, 50, 47, 0.2);
+          --roc-fill: rgba(42, 161, 152, 0.16);
+          --curve: #3fa8dd;
+          --pt0: #3fa8dd;
+          --pt1: #e0609f;
+          --syn-comment: #6f8890;
+          --syn-keyword: #a3b800;
+          --syn-string: #2aa198;
+          --syn-number: #d33682;
+          --syn-function: #4fb3e8;
+          --syn-operator: #8f93e0;
+          --syn-punct: #93a1a1;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        font-size: 17px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+      .wrap {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        gap: 36px;
+        align-items: start;
+        max-width: 1130px;
+        margin: 0 auto;
+        padding: 28px 24px 64px;
+      }
+      .sidebar {
+        position: sticky;
+        top: 24px;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+        align-self: start;
+        padding: 16px 14px 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        font-size: 14px;
+      }
+      #theme-toggle {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--text-strong);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #theme-toggle:hover { border-color: var(--accent); }
+      #theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .toc-title {
+        margin: 16px 0 6px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .sidebar nav a {
+        display: block;
+        padding: 4px 8px;
+        margin: 1px 0;
+        border-radius: 6px;
+        color: var(--text);
+        text-decoration: none;
+        line-height: 1.35;
+      }
+      .sidebar nav a.sub { padding-left: 16px; font-size: 13px; }
+      .sidebar nav a:hover { background: var(--bg); color: var(--text-strong); }
+      main { min-width: 0; max-width: 780px; }
+      header { margin-bottom: 32px; }
+      .eyebrow {
+        margin: 0 0 8px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent-2);
+      }
+      h1 {
+        margin: 0 0 14px;
+        font-size: clamp(2rem, 5vw, 2.65rem);
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        color: var(--text-strong);
+      }
+      .lede { margin: 0; font-size: 1.12rem; max-width: 62ch; }
+      section { margin-top: 44px; scroll-margin-top: 20px; }
+      h2 {
+        margin: 0 0 10px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid var(--border);
+        font-size: 1.5rem;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+        color: var(--text-strong);
+        break-after: avoid;
+      }
+      h3 { margin: 26px 0 8px; font-size: 1.1rem; color: var(--text-strong); break-after: avoid; }
+      p { margin: 12px 0; }
+      ul, ol { margin: 10px 0 14px; padding-left: 24px; }
+      li { margin: 6px 0; }
+      li::marker { color: var(--accent-2); }
+      strong { color: var(--text-strong); font-weight: 650; }
+      a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+      a:hover { text-decoration-thickness: 2px; }
+      .why {
+        margin: 10px 0 16px;
+        padding: 10px 14px;
+        border-left: 3px solid var(--accent);
+        border-radius: 0 8px 8px 0;
+        background: var(--callout-bg);
+      }
+      .why strong { color: var(--text-strong); }
+      .small { font-size: 13.5px; color: var(--muted); }
+      .callout {
+        margin: 16px 0;
+        padding: 12px 16px;
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--accent-2);
+        border-radius: 8px;
+        background: var(--callout-bg);
+        break-inside: avoid;
+      }
+      .callout.warn { border-left-color: var(--warn); }
+      .callout p:first-child { margin-top: 0; }
+      .callout p:last-child { margin-bottom: 0; }
+      .formula {
+        margin: 16px 0;
+        padding: 14px 18px;
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--callout-bg);
+        color: var(--text-strong);
+        font-family: var(--mono);
+        font-size: 14px;
+        line-height: 1.8;
+        break-inside: avoid;
+      }
+      .formula .flabel { display: inline-block; min-width: 108px; color: var(--muted); }
+      .code-block {
+        margin: 16px 0;
+        overflow: hidden;
+        border: 1px solid var(--code-border);
+        border-radius: 10px;
+        background: var(--code-bg);
+        box-shadow: var(--shadow);
+        break-inside: avoid;
+      }
+      .code-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 6px 10px 6px 14px;
+        border-bottom: 1px solid var(--code-border);
+        background: var(--surface);
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.4;
+      }
+      .code-label { font-family: var(--mono); letter-spacing: 0.01em; }
+      .copy-btn {
+        flex: none;
+        padding: 4px 9px;
+        border: 1px solid var(--code-border);
+        border-radius: 6px;
+        background: var(--bg);
+        color: var(--text);
+        font: inherit;
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .copy-btn:hover { border-color: var(--accent); color: var(--text-strong); }
+      .copy-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .copy-btn.copied { border-color: var(--good); color: var(--text-strong); }
+      .code-block pre {
+        margin: 0;
+        padding: 14px 16px;
+        overflow-x: auto;
+        background: transparent;
+        color: var(--text-strong);
+        font-family: var(--mono);
+        font-size: 13.5px;
+        line-height: 1.58;
+        tab-size: 2;
+      }
+      .code-block pre.output { font-size: 12.5px; line-height: 1.5; }
+      .code-block code { font-family: var(--mono); }
+      :not(pre) > code {
+        padding: 1px 5px;
+        border: 1px solid var(--code-border);
+        border-radius: 4px;
+        background: var(--code-bg);
+        color: var(--text-strong);
+        font-family: var(--mono);
+        font-size: 0.88em;
+      }
+      mark.hl-line {
+        padding: 1px 0;
+        border-radius: 2px;
+        background: var(--mark-bg);
+        color: inherit;
+      }
+      .table-scroll { margin: 16px 0; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--bg);
+        font-size: 14.5px;
+        line-height: 1.45;
+        break-inside: avoid;
+      }
+      th, td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+      th { background: var(--table-head); color: var(--text-strong); font-size: 13px; font-weight: 650; }
+      tr:last-child td { border-bottom: 0; }
+      td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      figure {
+        margin: 22px 0;
+        padding: 12px 12px 10px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+        break-inside: avoid;
+      }
+      .fig-scroll { overflow-x: auto; }
+      .fig-svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+      figcaption { margin-top: 8px; padding: 0 4px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+      details.output-details {
+        margin: 18px 0 6px;
+        padding: 10px 14px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface-2);
+      }
+      details.output-details summary { cursor: pointer; color: var(--text-strong); font-weight: 600; font-size: 14px; }
+      details.output-details[open] summary { margin-bottom: 12px; }
+
+      /* SVG figure styling */
+      .fig-svg text { font-family: var(--sans); }
+      .tick { font-size: 11.5px; fill: var(--muted); }
+      .axis-label { font-size: 13px; fill: var(--text-strong); font-weight: 600; }
+      .annot { font-size: 12px; fill: var(--text-strong); font-weight: 600; }
+      .annot-muted { font-size: 11.5px; fill: var(--muted); font-weight: 500; }
+      .annot-alt { font-size: 12px; fill: var(--accent-2); font-weight: 600; }
+      .annot-warn { font-size: 12px; fill: var(--warn); font-weight: 600; }
+      .annot-big { font-size: 21px; fill: var(--accent); font-weight: 700; }
+      .axis { fill: none; stroke: var(--axis); stroke-width: 1.2; }
+      .grid { fill: none; stroke: var(--grid); stroke-width: 1; }
+      .ref { fill: none; stroke: var(--ref); stroke-width: 1.3; stroke-dasharray: 4 4; }
+      .ref-warn { fill: none; stroke: var(--warn); stroke-width: 1.4; stroke-dasharray: 5 4; }
+      .curve { fill: none; stroke: var(--curve); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+      .curve-warn { fill: none; stroke: var(--warn); stroke-width: 2.4; stroke-dasharray: 6 5; stroke-linecap: round; }
+      .pt { stroke: var(--surface); stroke-width: 1.2; }
+      .pt.p0 { fill: var(--pt0); }
+      .pt.p1 { fill: var(--pt1); }
+      .zone { fill: var(--danger-fill); }
+      .zone-text { font-size: 11.5px; fill: var(--bad); font-weight: 700; }
+      .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
+      .dot-alt { fill: var(--accent-2); stroke: var(--surface); stroke-width: 1.5; }
+      .dot-warn { fill: var(--warn); stroke: var(--surface); stroke-width: 1.5; }
+      .roc-area { fill: var(--roc-fill); stroke: none; }
+      .roc-curve { fill: none; stroke: var(--curve); stroke-width: 2.6; stroke-linejoin: round; }
+
+      /* Prism token colours: no external theme; they follow the variables above. */
+      .token.comment, .token.prolog, .token.doctype, .token.cdata { color: var(--syn-comment); font-style: italic; }
+      .token.punctuation { color: var(--syn-punct); }
+      .token.property, .token.tag, .token.constant, .token.symbol, .token.deleted { color: var(--syn-number); }
+      .token.boolean, .token.number { color: var(--syn-number); }
+      .token.selector, .token.attr-name, .token.string, .token.char, .token.builtin, .token.inserted { color: var(--syn-string); }
+      .token.operator, .token.entity, .token.url, .language-css .token.string, .style .token.string { color: var(--syn-operator); }
+      .token.atrule, .token.attr-value, .token.keyword { color: var(--syn-keyword); }
+      .token.function, .token.class-name { color: var(--syn-function); }
+      .token.regex, .token.important, .token.variable { color: var(--syn-number); }
+      .token.namespace { color: var(--syn-punct); }
+
+      @media (max-width: 820px) {
+        .wrap { display: block; padding: 18px 16px 48px; }
+        .sidebar { position: static; max-height: none; margin-bottom: 22px; }
+        .sidebar nav { max-height: 190px; overflow-y: auto; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+        main { max-width: none; }
+        header { margin-bottom: 24px; }
+        h1 { font-size: 2rem; }
+        .fig-svg { min-width: 560px; }
+        .code-block pre { font-size: 12.5px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+      }
+
+      @media print {
+        :root, :root[data-theme="dark"], :root:not([data-theme="light"]) {
+          color-scheme: light;
+          --bg: #ffffff;
+          --surface: #ffffff;
+          --surface-2: #ffffff;
+          --text: #111111;
+          --text-strong: #000000;
+          --muted: #444444;
+          --border: #bbbbbb;
+          --axis: #555555;
+          --grid: #dddddd;
+          --ref: #666666;
+          --link: #0b4f8a;
+          --accent: #0b4f8a;
+          --accent-2: #0b5b5b;
+          --warn: #8a3b12;
+          --bad: #a00000;
+          --code-bg: #ffffff;
+          --code-border: #cccccc;
+          --table-head: #f0f0f0;
+          --callout-bg: #ffffff;
+          --mark-bg: #fff3b0;
+          --danger-fill: #f2f2f2;
+          --roc-fill: #eeeeee;
+          --curve: #0b4f8a;
+          --pt0: #0b4f8a;
+          --pt1: #8b0050;
+          --syn-comment: #555555;
+          --syn-keyword: #005a00;
+          --syn-string: #0b5b5b;
+          --syn-number: #8b0050;
+          --syn-function: #0b4f8a;
+          --syn-operator: #3d3d8f;
+          --syn-punct: #333333;
+        }
+        body { background: #fff; color: #111; font-size: 11.5pt; }
+        .wrap { display: block; max-width: none; padding: 0; }
+        .sidebar, .copy-btn, #theme-toggle { display: none !important; }
+        main { max-width: none; }
+        a { color: #0b4f8a !important; text-decoration: underline; }
+        h1, h2, h3 { color: #000; break-after: avoid; }
+        h2 { border-bottom-color: #bbb; }
+        figure, table, pre, .code-block, .callout, .formula, .why, tr, svg { break-inside: avoid; }
+        figure { border-color: #ccc; background: #fff; box-shadow: none; }
+        .fig-scroll { overflow: visible; }
+        .fig-svg { min-width: 0; max-width: 100%; }
+        .code-block pre, .code-block pre.output { overflow: visible; white-space: pre-wrap; word-break: break-word; }
+        .code-head { background: #fff; }
+        details.output-details { background: #fff; }
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <aside class="sidebar">
+        <button id="theme-toggle" type="button" aria-pressed="false">Switch to dark theme</button>
+        <nav aria-label="Table of contents">
+          <p class="toc-title">Tutorial</p>
+          <a href="#how-to-use">How to Use</a>
+          <a href="#what-you-learn">What You'll Learn</a>
+          <a href="#example">The Example</a>
+          <p class="toc-title">Concepts</p>
+          <a class="sub" href="#why-linear-fails">1. Why linear regression fails</a>
+          <a class="sub" href="#logit-link">2. Logit link &amp; logistic function</a>
+          <a class="sub" href="#maximum-likelihood">3. Maximum likelihood</a>
+          <a class="sub" href="#odds-ratios">4. Odds ratios &amp; inference</a>
+          <a class="sub" href="#predictions">5. Predictions &amp; the 0.5 boundary</a>
+          <a class="sub" href="#multiple-predictors">6. Multiple predictors</a>
+          <a class="sub" href="#evaluation">7. Evaluating the classifier</a>
+          <a class="sub" href="#separation">8. When MLE breaks: separation</a>
+          <p class="toc-title">Wrap-up</p>
+          <a href="#pitfalls">Common pitfalls</a>
+          <a href="#takeaways">Key Takeaways</a>
+        </nav>
+      </aside>
+
+      <main id="top">
+        <header>
+          <p class="eyebrow">Tutorial · R</p>
+          <h1>Logistic Regression in R</h1>
+          <p class="lede">A linear model that predicts probabilities: why it is linear in log-odds, how maximum likelihood chooses its coefficients, and how to read what it predicts.</p>
+        </header>
+
+        <section id="how-to-use">
+          <h2>How to Use</h2>
+          <p>Everything lives in one script. It uses only packages that ship with R (<code>stats</code> and <code>datasets</code>) and the built-in <code>mtcars</code> data, so there is nothing to install. It was developed and tested with R 4.6.2.</p>
+          <p>Save the example below as <code>main.R</code>, then run it from the folder that contains the file:</p>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">terminal</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-bash"># save the example below as main.R, then:
+<mark class="hl-line">Rscript main.R</mark></code></pre>
+</div>
+          <p>Or paste the code into an RStudio script and click <strong>Source</strong>. A full run takes well under a second.</p>
+          <p><strong>What you should observe</strong></p>
+          <ul>
+            <li>The OLS fitted values run from <strong>−0.373 to 1.008</strong>: a linear model on 0/1 data predicts probabilities outside [0, 1].</li>
+            <li><code>glm()</code> estimates β<sub>0</sub> = <strong>12.040</strong> and β<sub>1</sub> = <strong>−4.024</strong> for <code>wt</code>; the hand-written <code>optim()</code> likelihood gives the same <strong>12.04</strong> and <strong>−4.02</strong>.</li>
+            <li>The maximum log-likelihood is <strong>−9.588</strong>, so the residual deviance is <strong>19.176</strong>; the intercept-only null deviance is <strong>43.230</strong>.</li>
+            <li><code>exp(coef(fit))</code> prints <strong>169459.6</strong> and <strong>0.0179</strong>; <code>drop1()</code> gives the likelihood-ratio test for <code>wt</code>: <strong>24.054</strong> on 1 df, p = <strong>9.37e−7</strong>.</li>
+            <li>Predicted P(manual) at <code>wt</code> = 2, 3, 4 is <strong>0.982, 0.492, 0.017</strong>; probability crosses 0.5 at <code>wt</code> = <strong>2.992</strong>.</li>
+            <li>Cutoffs 0.2 / 0.5 / 0.8 give accuracy <strong>0.844 / 0.906 / 0.812</strong> and sensitivity <strong>0.923 / 0.846 / 0.615</strong>; AUC is <strong>0.933</strong>, Brier <strong>0.090</strong> (base-rate Brier 0.241).</li>
+            <li>Near the end R warns <code>glm.fit: fitted probabilities numerically 0 or 1 occurred</code>. That is intentional: the separation demo returns coefficients <strong>−165.0</strong> and <strong>47.2</strong>, standard errors near <strong>408,000</strong> and <strong>115,000</strong>, and p ≈ 1.</li>
+          </ul>
+          <details class="output-details">
+            <summary>Show the full expected console output (R 4.6.2)</summary>
+            <div class="code-block">
+  <div class="code-head"><span class="code-label">terminal — expected output (R 4.6.2)</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre class="output"><code>OLS fitted values range: -0.373 1.008 
+logit(0.25, 0.5, 0.75): -1.099 0 1.099 
+logistic(-2, 0, 2): 0.119 0.5 0.881 
+
+Call:
+glm(formula = am ~ wt, family = binomial, data = mtcars)
+
+Coefficients:
+            Estimate Std. Error z value Pr(&gt;|z|)   
+(Intercept)   12.040      4.510   2.670  0.00759 **
+wt            -4.024      1.436  -2.801  0.00509 **
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 43.230  on 31  degrees of freedom
+Residual deviance: 19.176  on 30  degrees of freedom
+AIC: 23.176
+
+Number of Fisher Scoring iterations: 6
+
+MLE via optim(): 12.04 -4.02 
+MLE via glm():   12.04 -4.02 
+max log-likelihood: -9.588 | deviance = -2*logLik: 19.176 
+odds ratios: 169459.6 0.0179 
+OR for wt (Wald 95% CI): 0.0011 0.2986 
+OR for wt (profile-likelihood 95% CI): 0.0005 0.1599 
+Single term deletions
+
+Model:
+am ~ wt
+       Df Deviance    AIC    LRT  Pr(&gt;Chi)    
+&lt;none&gt;      19.176 23.176                     
+wt      1   43.230 45.230 24.054 9.369e-07 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+predicted P(manual) at wt = 2, 3, 4: 0.982 0.492 0.017 
+wt where P(manual) = 0.5: 2.992 
+            Estimate Std. Error z value Pr(&gt;|z|)
+(Intercept)   18.866      7.444   2.535    0.011
+wt            -8.083      3.069  -2.634    0.008
+hp             0.036      0.018   2.044    0.041
+Analysis of Deviance Table
+
+Model 1: am ~ wt
+Model 2: am ~ wt + hp
+  Resid. Df Resid. Dev Df Deviance Pr(&gt;Chi)   
+1        30     19.176                        
+2        29     10.059  1    9.117 0.002532 **
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+cutoff 0.2: accuracy 0.844, sensitivity 0.923, specificity 0.789
+cutoff 0.5: accuracy 0.906, sensitivity 0.846, specificity 0.947
+cutoff 0.8: accuracy 0.812, sensitivity 0.615, specificity 0.947
+AUC: 0.933 | Brier: 0.09 | base-rate Brier: 0.241 
+Warning message:
+glm.fit: fitted probabilities numerically 0 or 1 occurred 
+            Estimate Std. Error   z value Pr(&gt;|z|)
+(Intercept)   -165.0     408000 -0.000406        1
+x               47.2     115000  0.000410        1
+fitted probabilities: 0 0 0 1 1 1 </code></pre>
+</div>
+          </details>
+        </section>
+
+        <section id="what-you-learn">
+          <h2>What You'll Learn</h2>
+          <ul>
+            <li>Why a 0/1 outcome breaks ordinary least squares, and what the logistic curve changes.</li>
+            <li>What the logit link does: it moves probabilities to log-odds so a linear predictor can range over all real numbers.</li>
+            <li>How maximum likelihood chooses coefficients, and why there is no closed-form solution.</li>
+            <li>How to read a fitted model: log-odds, odds ratios, adjusted coefficients, and which tests to trust.</li>
+            <li>How predicted probabilities and a decision threshold turn a regression into a classifier.</li>
+            <li>Why the 0.5 threshold is a choice, and what sensitivity, specificity, ROC/AUC, and Brier score each measure.</li>
+            <li>How likelihood-ratio tests compare nested models and how AIC trades fit against complexity.</li>
+            <li>Why perfect separation makes maximum likelihood fail, and what the warning signs are.</li>
+          </ul>
+        </section>
+
+        <section id="example">
+          <h2>The Example</h2>
+          <p>The outcome is <code>am</code> in the built-in <code>mtcars</code> data: 1 for a manual transmission, 0 for automatic (13 manual, 19 automatic). The first predictor, <code>wt</code>, is weight in thousands of pounds and ranges from 1.513 to 5.424. Section 6 adds <code>hp</code> (horsepower). Every number in the explanations below comes from this script.</p>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R — complete script (69 lines)</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r"># Logistic regression: is a car manual (am = 1) or automatic (am = 0)?
+data(mtcars)
+
+# --- 1. Why not linear regression? -------------------------------
+# OLS predicts a number, not a probability, so it can leave [0, 1].
+lm_fit &lt;- lm(am ~ wt, data = mtcars)
+cat(&quot;OLS fitted values range:&quot;, round(range(fitted(lm_fit)), 3), &quot;\n&quot;)
+
+# --- 2. The logit link and the logistic function -----------------
+# logit(p) = log(p / (1 - p)) maps (0, 1) onto all real numbers.
+cat(&quot;logit(0.25, 0.5, 0.75):&quot;, round(qlogis(c(0.25, 0.5, 0.75)), 3), &quot;\n&quot;)
+cat(&quot;logistic(-2, 0, 2):&quot;, round(plogis(c(-2, 0, 2)), 3), &quot;\n&quot;)
+
+# --- 3. Maximum likelihood fit -----------------------------------
+# eta = b0 + b1 * wt is a linear predictor of the log-odds.
+fit &lt;- glm(am ~ wt, data = mtcars, family = binomial)
+print(summary(fit))
+
+# Same fit from scratch: optim() maximizes the log-likelihood directly.
+negloglik &lt;- function(beta) {
+  eta &lt;- beta[1] + beta[2] * mtcars$wt
+  -sum(mtcars$am * eta - log1p(exp(eta)))   # -loglik for Bernoulli data
+}
+cat(&quot;MLE via optim():&quot;, round(optim(c(0, 0), negloglik)$par, 2), &quot;\n&quot;)
+cat(&quot;MLE via glm():  &quot;, round(coef(fit), 2), &quot;\n&quot;)
+cat(&quot;max log-likelihood:&quot;, round(as.numeric(logLik(fit)), 3),
+    &quot;| deviance = -2*logLik:&quot;, round(deviance(fit), 3), &quot;\n&quot;)
+
+# --- 4. Odds ratios ----------------------------------------------
+# exp(beta) is the factor by which the odds multiply per unit of x.
+cat(&quot;odds ratios:&quot;, round(exp(coef(fit)), 4), &quot;\n&quot;)
+cat(&quot;OR for wt (Wald 95% CI):&quot;,
+    round(exp(confint.default(fit)[&quot;wt&quot;, ]), 4), &quot;\n&quot;)
+cat(&quot;OR for wt (profile-likelihood 95% CI):&quot;,
+    sprintf(&quot;%.4f&quot;, exp(suppressMessages(confint(fit))[&quot;wt&quot;, ])), &quot;\n&quot;)
+print(drop1(fit, test = &quot;Chisq&quot;))   # likelihood-ratio test for wt
+
+# --- 5. Predictions and the 0.5 boundary -------------------------
+new &lt;- data.frame(wt = c(2, 3, 4))
+cat(&quot;predicted P(manual) at wt = 2, 3, 4:&quot;,
+    round(predict(fit, newdata = new, type = &quot;response&quot;), 3), &quot;\n&quot;)
+cat(&quot;wt where P(manual) = 0.5:&quot;, round(-coef(fit)[1] / coef(fit)[2], 3), &quot;\n&quot;)
+
+# --- 6. More predictors: adjustment and a likelihood-ratio test ---
+fit2 &lt;- glm(am ~ wt + hp, data = mtcars, family = binomial)
+print(round(summary(fit2)$coef, 3))
+print(anova(fit, fit2, test = &quot;Chisq&quot;))   # does hp add explanatory power?
+
+# --- 7. Evaluating the classifier --------------------------------
+p &lt;- predict(fit, type = &quot;response&quot;)
+y &lt;- mtcars$am
+for (thr in c(0.2, 0.5, 0.8)) {
+  hat &lt;- as.integer(p &gt; thr)
+  tp &lt;- sum(hat == 1 &amp; y == 1); fn &lt;- sum(hat == 0 &amp; y == 1)
+  fp &lt;- sum(hat == 1 &amp; y == 0); tn &lt;- sum(hat == 0 &amp; y == 0)
+  cat(sprintf(&quot;cutoff %.1f: accuracy %.3f, sensitivity %.3f, specificity %.3f\n&quot;,
+              thr, (tp + tn) / length(y), tp / (tp + fn), tn / (tn + fp)))
+}
+n1 &lt;- sum(y == 1); n0 &lt;- sum(y == 0)
+auc &lt;- (sum(rank(p)[y == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+cat(&quot;AUC:&quot;, round(auc, 3),
+    &quot;| Brier:&quot;, round(mean((p - y)^2), 3),
+    &quot;| base-rate Brier:&quot;, round(mean((mean(y) - y)^2), 3), &quot;\n&quot;)
+
+# --- 8. When MLE breaks: perfect separation ----------------------
+sep &lt;- data.frame(x = 1:6, y = c(0, 0, 0, 1, 1, 1))
+sep_fit &lt;- glm(y ~ x, data = sep, family = binomial)  # warns: fitted 0 or 1
+print(signif(summary(sep_fit)$coef, 3))
+cat(&quot;fitted probabilities:&quot;, round(fitted(sep_fit), 3), &quot;\n&quot;)</code></pre>
+</div>
+          <div class="callout warn">
+            <p>The final block deliberately triggers <code>glm.fit: fitted probabilities numerically 0 or 1 occurred</code>. That warning is the point of section 8, not a bug in the script.</p>
+          </div>
+        </section>
+
+        <section id="why-linear-fails">
+          <h2>1. Why linear regression fails for a binary outcome</h2>
+          <p class="why"><strong>Why it matters:</strong> a 0/1 response is a probability to model. A straight line is unbounded, so it cannot keep predictions inside [0, 1].</p>
+          <p>Ordinary least squares fits a straight line through the 0/1 points. Here that line has intercept 1.542 and slope −0.353, and its fitted values range from −0.373 for the heaviest car to 1.008 for the lightest. A value such as 1.008 or −0.373 cannot be a probability.</p>
+          <figure>
+            <div class="fig-scroll">
+              <svg viewBox="0 0 640 340" role="img" aria-labelledby="fig1-title fig1-desc" class="fig-svg">
+                <title id="fig1-title">OLS regression line on a binary outcome leaves the zero-to-one range</title>
+                <desc id="fig1-desc">Scatter plot of transmission type against car weight with the ordinary least squares line crossing above one and below zero into shaded impossible regions.</desc>
+                <rect class="zone" x="64" y="26" width="552" height="66"/>
+                <rect class="zone" x="64" y="224" width="552" height="66"/>
+                <path class="grid" d="M64,158 H616 M64,92 H616 M64,224 H616 M202,26 V290 M340,26 V290 M478,26 V290"/>
+                <path class="axis" d="M64,290 H616 M64,26 V290"/>
+                <text x="608" y="58" text-anchor="end" class="zone-text">p &gt; 1 (impossible)</text>
+                <text x="72" y="270" text-anchor="start" class="zone-text">p &lt; 0 (impossible)</text>
+                <circle class="pt p1" cx="218.6" cy="92.0" r="3.6"/>
+<circle class="pt p1" cx="253.8" cy="92.0" r="3.6"/>
+<circle class="pt p1" cx="177.2" cy="92.0" r="3.6"/>
+<circle class="pt p0" cx="300.7" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="331.7" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="334.5" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="349.7" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="297.2" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="291.7" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="331.7" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="331.7" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="418.7" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="371.7" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="378.6" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="581.5" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="605.5" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="594.6" cy="224.0" r="3.6"/>
+<circle class="pt p1" cx="160.6" cy="92.0" r="3.6"/>
+<circle class="pt p1" cx="79.9" cy="92.0" r="3.6"/>
+<circle class="pt p1" cx="110.2" cy="92.0" r="3.6"/>
+<circle class="pt p0" cx="197.2" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="342.8" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="331.0" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="386.9" cy="224.0" r="3.6"/>
+<circle class="pt p0" cx="387.6" cy="224.0" r="3.6"/>
+<circle class="pt p1" cx="124.0" cy="92.0" r="3.6"/>
+<circle class="pt p1" cx="152.3" cy="92.0" r="3.6"/>
+<circle class="pt p1" cx="65.8" cy="92.0" r="3.6"/>
+<circle class="pt p1" cx="294.5" cy="92.0" r="3.6"/>
+<circle class="pt p1" cx="239.3" cy="92.0" r="3.6"/>
+<circle class="pt p1" cx="349.7" cy="92.0" r="3.6"/>
+<circle class="pt p1" cx="240.6" cy="92.0" r="3.6"/>
+                <path class="curve-warn" d="M64,90.3 L616,276.8"/>
+                <text x="52" y="294" text-anchor="end" class="tick">−0.5</text>
+                <text x="52" y="228" text-anchor="end" class="tick">0</text>
+                <text x="52" y="162" text-anchor="end" class="tick">0.5</text>
+                <text x="52" y="96" text-anchor="end" class="tick">1</text>
+                <text x="52" y="30" text-anchor="end" class="tick">1.5</text>
+                <text x="64" y="310" text-anchor="middle" class="tick">1.5</text>
+                <text x="202" y="310" text-anchor="middle" class="tick">2.5</text>
+                <text x="340" y="310" text-anchor="middle" class="tick">3.5</text>
+                <text x="478" y="310" text-anchor="middle" class="tick">4.5</text>
+                <text x="616" y="310" text-anchor="middle" class="tick">5.5</text>
+                <text x="340" y="332" text-anchor="middle" class="axis-label">Weight wt (1000 lb)</text>
+                <text x="17" y="158" text-anchor="middle" transform="rotate(-90 17 158)" class="axis-label">am (0 = automatic, 1 = manual)</text>
+              </svg>
+            </div>
+            <figcaption>Magenta points are manual cars (<code>am = 1</code>); blue points are automatic (<code>am = 0</code>). The dashed OLS line leaves [0, 1] at both ends, entering the shaded impossible regions. A model of a probability should bend toward 0 and 1 and stay inside them.</figcaption>
+          </figure>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:6-7</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r">lm_fit &lt;- lm(am ~ wt, data = mtcars)
+<mark class="hl-line">cat(&quot;OLS fitted values range:&quot;, round(range(fitted(lm_fit)), 3), &quot;\n&quot;)</mark></code></pre>
+</div>
+          <ul>
+            <li>A straight line cannot respect the boundary of a probability scale: beyond some value of <code>wt</code> it must predict below 0 or above 1. The script's range <code>−0.373 1.008</code> shows both failures.</li>
+            <li>Binary outcomes also violate OLS's constant-variance assumption: Var(y | x) = p(1 − p) depends on x, so the usual OLS standard errors are wrong too. The visible out-of-range predictions are the more basic problem.</li>
+            <li>The association itself is real and negative (heavier cars are less likely to be manual); the failure is the <em>shape</em> of the prediction. The fix is not to discard the linear predictor, but to put it on a scale where it can take any real value and then map it back into (0, 1).</li>
+          </ul>
+        </section>
+
+        <section id="logit-link">
+          <h2>2. The logit link and the logistic function</h2>
+          <p class="why"><strong>Why it matters:</strong> logistic regression is linear in <em>log-odds</em>, not in probability. The logit and its inverse, the logistic function, are the bridge between the two scales.</p>
+          <p>Keep the linear predictor η = β<sub>0</sub> + β<sub>1</sub>x<sub>1</sub> + ⋯, but interpret it as the log-odds of the outcome. The logit turns a probability in (0, 1) into any real number; the logistic function turns any real number back into a probability in (0, 1).</p>
+          <div class="formula" role="math" aria-label="The logit maps probability to log-odds, the logistic maps log-odds to probability, and the model sets the linear predictor equal to the log-odds.">
+            <div><span class="flabel">logit</span> η = ln( p / (1 − p) ) &nbsp;&nbsp;&nbsp; p ∈ (0, 1) → η ∈ (−∞, ∞)</div>
+            <div><span class="flabel">logistic</span> p = 1 / (1 + e<sup>−η</sup>) &nbsp;&nbsp;&nbsp; η ∈ (−∞, ∞) → p ∈ (0, 1)</div>
+            <div><span class="flabel">model</span> η<sub>i</sub> = β<sub>0</sub> + β<sub>1</sub>x<sub>i</sub>, &nbsp;&nbsp; p<sub>i</sub> = logistic(η<sub>i</sub>)</div>
+          </div>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:9-12</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r"># --- 2. The logit link and the logistic function -----------------
+# logit(p) = log(p / (1 - p)) maps (0, 1) onto all real numbers.
+<mark class="hl-line">cat(&quot;logit(0.25, 0.5, 0.75):&quot;, round(qlogis(c(0.25, 0.5, 0.75)), 3), &quot;\n&quot;)</mark>
+<mark class="hl-line">cat(&quot;logistic(-2, 0, 2):&quot;, round(plogis(c(-2, 0, 2)), 3), &quot;\n&quot;)</mark></code></pre>
+</div>
+          <p>The two lines print <code>−1.099 0 1.099</code> and <code>0.119 0.5 0.881</code>. They are inverses: <code>qlogis(0.75)</code> is 1.099 and <code>plogis(1.099)</code> is 0.75. Notice the symmetry around zero: logit(0.5) = 0, logit(0.25) = −1.099, logit(0.75) = +1.099.</p>
+          <figure>
+            <div class="fig-scroll">
+              <svg viewBox="0 0 640 340" role="img" aria-labelledby="fig2-title fig2-desc" class="fig-svg">
+                <title id="fig2-title">The logistic function maps any real linear predictor to a probability</title>
+                <desc id="fig2-desc">S-shaped logistic curve from probability zero to one as the linear predictor goes from minus six to six, with marked points at probability 0.25, 0.5 and 0.75.</desc>
+                <path class="grid" d="M64,224 H616 M64,158 H616 M64,92 H616 M156,26 V290 M248,26 V290 M340,26 V290 M432,26 V290 M524,26 V290"/>
+                <path class="axis" d="M64,290 H616 M64,26 V290"/>
+                <path class="curve" d="M64,289.3 L68.6,289.3 L73.2,289.2 L77.8,289.1 L82.4,289 L87,288.9 L91.6,288.8 L96.2,288.7 L100.8,288.6 L105.4,288.4 L110,288.2 L114.6,288 L119.2,287.8 L123.8,287.6 L128.4,287.4 L133,287.1 L137.6,286.8 L142.2,286.5 L146.8,286.1 L151.4,285.7 L156,285.3 L160.6,284.8 L165.2,284.2 L169.8,283.6 L174.4,283 L179,282.3 L183.6,281.5 L188.2,280.6 L192.8,279.7 L197.4,278.6 L202,277.5 L206.6,276.2 L211.2,274.9 L215.8,273.4 L220.4,271.7 L225,270 L229.6,268 L234.2,265.9 L238.8,263.7 L243.4,261.2 L248,258.5 L252.6,255.7 L257.2,252.6 L261.8,249.2 L266.4,245.7 L271,241.8 L275.6,237.8 L280.2,233.5 L284.8,228.9 L289.4,224.1 L294,219 L298.6,213.7 L303.2,208.2 L307.8,202.4 L312.4,196.5 L317,190.3 L321.6,184.1 L326.2,177.7 L330.8,171.2 L335.4,164.6 L340,158 L344.6,151.4 L349.2,144.8 L353.8,138.3 L358.4,131.9 L363,125.7 L367.6,119.5 L372.2,113.6 L376.8,107.8 L381.4,102.3 L386,97 L390.6,91.9 L395.2,87.1 L399.8,82.5 L404.4,78.2 L409,74.2 L413.6,70.3 L418.2,66.8 L422.8,63.4 L427.4,60.3 L432,57.5 L436.6,54.8 L441.2,52.3 L445.8,50.1 L450.4,48 L455,46 L459.6,44.3 L464.2,42.6 L468.8,41.1 L473.4,39.8 L478,38.5 L482.6,37.4 L487.2,36.3 L491.8,35.4 L496.4,34.5 L501,33.7 L505.6,33 L510.2,32.4 L514.8,31.8 L519.4,31.2 L524,30.7 L528.6,30.3 L533.2,29.9 L537.8,29.5 L542.4,29.2 L547,28.9 L551.6,28.6 L556.2,28.4 L560.8,28.2 L565.4,28 L570,27.8 L574.6,27.6 L579.2,27.4 L583.8,27.3 L588.4,27.2 L593,27.1 L597.6,27 L602.2,26.9 L606.8,26.8 L611.4,26.7 L616,26.7"/>
+                <path class="ref" d="M289.4,224 L289.4,290 M390.6,92 L390.6,290"/>
+                <circle class="dot" cx="289.4" cy="224" r="4.5"/>
+                <circle class="dot" cx="340" cy="158" r="4.5"/>
+                <circle class="dot" cx="390.6" cy="92" r="4.5"/>
+                <text x="52" y="294" text-anchor="end" class="tick">0</text>
+                <text x="52" y="228" text-anchor="end" class="tick">0.25</text>
+                <text x="52" y="162" text-anchor="end" class="tick">0.5</text>
+                <text x="52" y="96" text-anchor="end" class="tick">0.75</text>
+                <text x="52" y="30" text-anchor="end" class="tick">1</text>
+                <text x="64" y="310" text-anchor="middle" class="tick">−6</text>
+                <text x="156" y="310" text-anchor="middle" class="tick">−4</text>
+                <text x="248" y="310" text-anchor="middle" class="tick">−2</text>
+                <text x="340" y="310" text-anchor="middle" class="tick">0</text>
+                <text x="432" y="310" text-anchor="middle" class="tick">2</text>
+                <text x="524" y="310" text-anchor="middle" class="tick">4</text>
+                <text x="616" y="310" text-anchor="middle" class="tick">6</text>
+                <text x="340" y="332" text-anchor="middle" class="axis-label">Linear predictor η = β₀ + β₁x</text>
+                <text x="17" y="158" text-anchor="middle" transform="rotate(-90 17 158)" class="axis-label">Probability p</text>
+              </svg>
+            </div>
+            <figcaption>The logistic function maps every real η to a probability in (0, 1). The dots mark the pairs from the script: p = 0.25 ↔ η = −1.10, p = 0.5 ↔ η = 0, p = 0.75 ↔ η = +1.10. The curve is steepest at η = 0 (p = 0.5), and flat in both tails.</figcaption>
+          </figure>
+          <ul>
+            <li><strong>The link fixes the range.</strong> η can be any real number, but <code>logistic(η)</code> is always between 0 and 1. That is why the curve cannot produce the −0.373 or 1.008 predicted by OLS.</li>
+            <li><strong>Linear in log-odds.</strong> Adding 1 to a predictor adds its coefficient to the log-odds; the odds multiply by <code>exp(β)</code>. The effect on the probability is largest near p = 0.5 and tiny near the tails, so a constant change in x does not mean a constant change in p.</li>
+            <li><strong>p = 0.5 is the neutral point.</strong> It corresponds to η = 0, log-odds 0, odds 1. Positive η means p &gt; 0.5; negative η means p &lt; 0.5.</li>
+            <li><strong>A GLM in three parts.</strong> A generalized linear model combines a linear predictor η = Xβ, a link function (here logit), and a response distribution (here Bernoulli). <code>family = binomial</code> chooses the binomial family and, by default, the logit link.</li>
+          </ul>
+        </section>
+
+        <section id="maximum-likelihood">
+          <h2>3. Maximum likelihood: how the coefficients are chosen</h2>
+          <p class="why"><strong>Why it matters:</strong> OLS minimizes squared errors and has the closed-form solution β̂ = (X<sup>T</sup>X)<sup>−1</sup>X<sup>T</sup>y. Logistic regression has no such formula; it chooses the coefficients that make the outcomes actually observed as probable as possible under the model.</p>
+          <p>For each car <em>i</em>, the model says P(y<sub>i</sub> = 1) = p<sub>i</sub> and P(y<sub>i</sub> = 0) = 1 − p<sub>i</sub>. If the rows are independent, the probability of the whole dataset is the product of those terms. That product, viewed as a function of β, is the <strong>likelihood</strong> L(β). Taking logs turns the product into a sum without moving the maximizing β; the result is the <strong>log-likelihood</strong> ℓ(β).</p>
+          <div class="formula" role="math" aria-label="The likelihood is the product of Bernoulli probabilities; the log-likelihood is a sum; its derivative gives the score equations; deviance is minus two log-likelihood.">
+            <div><span class="flabel">likelihood</span> L(β) = ∏<sub>i</sub> p<sub>i</sub><sup>y<sub>i</sub></sup> (1 − p<sub>i</sub>)<sup>1−y<sub>i</sub></sup>, &nbsp;&nbsp; p<sub>i</sub> = logistic(η<sub>i</sub>)</div>
+            <div><span class="flabel">log-lik</span> ℓ(β) = Σ<sub>i</sub> [ y<sub>i</sub> ln p<sub>i</sub> + (1 − y<sub>i</sub>) ln(1 − p<sub>i</sub>) ] = Σ<sub>i</sub> [ y<sub>i</sub>η<sub>i</sub> − ln(1 + e<sup>η<sub>i</sub></sup>) ]</div>
+            <div><span class="flabel">score</span> ∂ℓ/∂β<sub>j</sub> = Σ<sub>i</sub> (y<sub>i</sub> − p<sub>i</sub>) x<sub>ij</sub> = 0 &nbsp;&nbsp;&nbsp; (one equation per coefficient)</div>
+            <div><span class="flabel">deviance</span> D = −2ℓ(β̂) &nbsp;&nbsp;&nbsp; (for binary data, the saturated model has ℓ = 0)</div>
+          </div>
+          <p>The <strong>maximum likelihood estimate</strong> (MLE) is the β that maximizes ℓ(β). The script asks R for it with <code>glm()</code>, then reproduces it from scratch by numerically maximizing the same ℓ with <code>optim()</code>.</p>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:14-17</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r"># --- 3. Maximum likelihood fit -----------------------------------
+# eta = b0 + b1 * wt is a linear predictor of the log-odds.
+<mark class="hl-line">fit &lt;- glm(am ~ wt, data = mtcars, family = binomial)</mark>
+print(summary(fit))</code></pre>
+</div>
+          <p>The summary prints, among other things, β̂ = (12.040, −4.024), <code>Null deviance: 43.230 on 31 degrees of freedom</code>, <code>Residual deviance: 19.176 on 30 degrees of freedom</code>, <code>AIC: 23.176</code>, and <code>Number of Fisher Scoring iterations: 6</code>.</p>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:19-27</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r"># Same fit from scratch: optim() maximizes the log-likelihood directly.
+negloglik &lt;- function(beta) {
+  eta &lt;- beta[1] + beta[2] * mtcars$wt
+<mark class="hl-line">  -sum(mtcars$am * eta - log1p(exp(eta)))   # -loglik for Bernoulli data</mark>
+}
+<mark class="hl-line">cat(&quot;MLE via optim():&quot;, round(optim(c(0, 0), negloglik)$par, 2), &quot;\n&quot;)</mark>
+cat(&quot;MLE via glm():  &quot;, round(coef(fit), 2), &quot;\n&quot;)
+cat(&quot;max log-likelihood:&quot;, round(as.numeric(logLik(fit)), 3),
+    &quot;| deviance = -2*logLik:&quot;, round(deviance(fit), 3), &quot;\n&quot;)</code></pre>
+</div>
+          <p>The hand-written likelihood gives <code>12.04 −4.02</code>, the same as <code>glm()</code> to two decimals. Its maximum is <code>−9.588</code>, and −2 times that is the residual deviance <code>19.176</code>.</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Quantity</th><th class="num">Value</th><th>What it means</th></tr></thead>
+              <tbody>
+                <tr><td>Max log-likelihood ℓ(β̂)</td><td class="num">−9.588</td><td>Largest log probability the model assigns to the observed outcomes.</td></tr>
+                <tr><td>Residual deviance</td><td class="num">19.176</td><td>−2ℓ(β̂): lack of fit of the fitted model on 30 df (32 cars − 2 parameters).</td></tr>
+                <tr><td>Null deviance</td><td class="num">43.230</td><td>−2ℓ for the intercept-only model (31 df): how much unexplained variation there was to start with.</td></tr>
+                <tr><td>AIC</td><td class="num">23.176</td><td>−2ℓ + 2k with k = 2 parameters; used to compare models (lower is better).</td></tr>
+                <tr><td>Fisher scoring iterations</td><td class="num">6</td><td>Numerical steps needed to converge; not a measure of model quality.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+            <li><strong>Why logs?</strong> Each term <code>y ln p + (1−y) ln(1−p)</code> is the log probability of one observed outcome. Products of many small probabilities underflow and are awkward to differentiate; logs turn the product into a sum, and the log is monotone, so the maximizer is unchanged. The script's <code>-sum(mtcars$am * eta - log1p(exp(eta)))</code> is exactly the negative log-likelihood.</li>
+            <li><strong>Why no closed form?</strong> Setting the derivatives in the score equations to zero gives Σ(y<sub>i</sub> − p<sub>i</sub>)x<sub>ij</sub> = 0. Because p<sub>i</sub> is a nonlinear function of β, these equations cannot be solved algebraically. <code>glm()</code> uses Fisher scoring (iteratively reweighted least squares), a Newton-type iteration; the output reports 6 iterations. <code>optim()</code> is a slower, derivative-free check of the same maximum.</li>
+            <li><strong>The residuals balance.</strong> At the MLE, Σp<sub>i</sub> = Σy<sub>i</sub> (here 13 = 13), and the residuals y<sub>i</sub> − p<sub>i</sub> are orthogonal to each predictor. This is the logistic analogue of the OLS normal equations.</li>
+            <li><strong>Standard errors come from curvature.</strong> Near the maximum, Var(β̂) ≈ (X<sup>T</sup>WX)<sup>−1</sup> with W = diag(p<sub>i</sub>(1 − p<sub>i</sub>)) evaluated at β̂. This is an asymptotic approximation; when some p<sub>i</sub>(1 − p<sub>i</sub>) are near zero, the curvature is small and the standard errors grow — that is the root of the separation problem in section 8.</li>
+            <li><strong>Deviance is twice the log-likelihood gap.</strong> For binary outcomes the saturated model (one parameter per observation, p<sub>i</sub> = y<sub>i</sub>) has ℓ = 0, so residual deviance = −2ℓ(β̂) = 19.176. The null model has ℓ = −21.615 (predicted probability 13/32 for every car) and deviance 43.230.</li>
+          </ul>
+        </section>
+
+        <section id="odds-ratios">
+          <h2>4. Coefficients, odds ratios, and inference</h2>
+          <p class="why"><strong>Why it matters:</strong> a coefficient is additive on the log-odds scale and multiplicative on the odds scale. Exponentiating makes it interpretable as an odds ratio; and with small samples, the Wald p-value in the summary can disagree with a likelihood-ratio test.</p>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:29-35</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r"># --- 4. Odds ratios ----------------------------------------------
+# exp(beta) is the factor by which the odds multiply per unit of x.
+<mark class="hl-line">cat(&quot;odds ratios:&quot;, round(exp(coef(fit)), 4), &quot;\n&quot;)</mark>
+cat(&quot;OR for wt (Wald 95% CI):&quot;,
+    round(exp(confint.default(fit)[&quot;wt&quot;, ]), 4), &quot;\n&quot;)
+<mark class="hl-line">cat(&quot;OR for wt (profile-likelihood 95% CI):&quot;,</mark>
+<mark class="hl-line">    sprintf(&quot;%.4f&quot;, exp(suppressMessages(confint(fit))[&quot;wt&quot;, ])), &quot;\n&quot;)</mark></code></pre>
+</div>
+          <p>The odds ratios are <code>169459.6 0.0179</code>: one for the intercept and one for <code>wt</code>. The Wald and profile-likelihood 95% intervals for <code>wt</code> are <code>0.0011 0.2986</code> and <code>0.0005 0.1599</code>. The likelihood-ratio test comes from a separate call:</p>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:36</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r"><mark class="hl-line">print(drop1(fit, test = &quot;Chisq&quot;))   # likelihood-ratio test for wt</mark></code></pre>
+</div>
+          <p><code>drop1()</code> reports <code>Deviance 24.054</code>, <code>Pr(&gt;Chi) 9.369e-07</code> for dropping <code>wt</code>. Compare that with the Wald z = −2.801, p = 0.00509 printed by <code>summary()</code>.</p>
+          <h3>Reading the numbers</h3>
+          <ul>
+            <li><strong>Odds ratio.</strong> β<sub>1</sub> = −4.024 is a log-odds change. <code>exp(β<sub>1</sub>) = 0.0179</code>, so each extra 1,000 lb multiplies the <em>odds</em> of a manual transmission by 0.018 (about 98% lower odds). For a 100 lb increase (0.1 units), the multiplier is exp(−0.4024) = 0.669: odds fall by about one third.</li>
+            <li><strong>The intercept is extrapolation.</strong> The intercept's odds ratio, 169,460, is the odds at <code>wt = 0</code>, far outside the observed range 1.513–5.424. It is not meaningful here. Centering <code>wt</code> (subtracting its mean) would make the intercept the odds at an average-weight car.</li>
+            <li><strong>An odds ratio is not a probability ratio.</strong> At <code>wt = 3</code> the model predicts p = 0.492 (odds 0.969); at <code>wt = 4</code> it predicts p = 0.017 (odds 0.0173). The odds ratio is 0.0179, while the probability fell by a factor of about 29. Multiplying odds does not multiply probabilities.</li>
+            <li><strong>Wald versus likelihood ratio.</strong> The z column is a Wald test: estimate divided by standard error, assuming the log-likelihood is quadratic around the maximum. <code>drop1()</code> / <code>anova()</code> compare deviances at the unrestricted MLE and under the null; the difference is compared to a χ² distribution with df equal to the number of restrictions.</li>
+          </ul>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Same null H<sub>0</sub>: β<sub>wt</sub> = 0</th><th>Wald (summary)</th><th>Likelihood ratio (drop1)</th></tr></thead>
+              <tbody>
+                <tr><td>Test statistic</td><td>z = −2.801 (z² = 7.85)</td><td>deviance drop = 24.054 (1 df)</td></tr>
+                <tr><td>p-value</td><td>0.0051</td><td>9.37e−7</td></tr>
+                <tr><td>95% interval for OR of wt</td><td>[0.0011, 0.2986]</td><td>profile: [0.00045, 0.160]</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figure>
+            <div class="fig-scroll">
+              <svg viewBox="0 0 640 340" role="img" aria-labelledby="fig3-title fig3-desc" class="fig-svg">
+                <title id="fig3-title">Profile log-likelihood for the weight slope</title>
+                <desc id="fig3-desc">A concave but asymmetric log-likelihood curve in the slope of weight, peaking at minus 4.02, dropping to the intercept-only model at zero, with a horizontal cutoff for the 95 percent profile-likelihood interval.</desc>
+                <path class="grid" d="M64,234.7 H616 M64,173.3 H616 M64,112 H616 M64,50.6 H616 M94.7,26 V290 M217.3,26 V290 M340,26 V290 M462.7,26 V290 M585.3,26 V290"/>
+                <path class="axis" d="M64,290 H616 M64,26 V290"/>
+                <path class="curve" d="M64,77.5 L67.5,76.9 L70.9,76.3 L74.3,75.7 L77.8,75.1 L81.2,74.5 L84.7,73.9 L88.2,73.3 L91.6,72.7 L95,72.1 L98.5,71.5 L102,71 L105.4,70.4 L108.9,69.8 L112.3,69.2 L115.8,68.7 L119.2,68.1 L122.6,67.5 L126.1,67 L129.5,66.4 L133,65.9 L136.5,65.3 L139.9,64.8 L143.4,64.2 L146.8,63.7 L150.2,63.2 L153.7,62.7 L157.1,62.1 L160.6,61.6 L164,61.1 L167.5,60.6 L171,60.1 L174.4,59.6 L177.9,59.1 L181.3,58.6 L184.8,58.2 L188.2,57.7 L191.7,57.2 L195.1,56.8 L198.5,56.3 L202,55.9 L205.5,55.4 L208.9,55 L212.4,54.6 L215.8,54.1 L219.2,53.7 L222.7,53.3 L226.2,52.9 L229.6,52.5 L233,52.1 L236.5,51.8 L240,51.4 L243.4,51 L246.9,50.7 L250.3,50.3 L253.8,50 L257.2,49.7 L260.7,49.4 L264.1,49.1 L267.5,48.8 L271,48.5 L274.5,48.2 L277.9,48 L281.4,47.7 L284.8,47.5 L288.2,47.2 L291.7,47 L295.2,46.8 L298.6,46.6 L302,46.4 L305.5,46.3 L309,46.1 L312.4,46 L315.9,45.9 L319.3,45.8 L322.8,45.7 L326.2,45.6 L329.6,45.6 L333.1,45.5 L336.6,45.5 L340,45.5 L343.5,45.5 L346.9,45.6 L350.4,45.6 L353.8,45.7 L357.2,45.8 L360.7,45.9 L364.1,46.1 L367.6,46.2 L371,46.4 L374.5,46.6 L378,46.9 L381.4,47.2 L384.9,47.5 L388.3,47.8 L391.8,48.2 L395.2,48.6 L398.6,49 L402.1,49.5 L405.6,49.9 L409,50.5 L412.5,51.1 L415.9,51.7 L419.4,52.3 L422.8,53 L426.2,53.7 L429.7,54.5 L433.1,55.4 L436.6,56.2 L440,57.2 L443.5,58.2 L447,59.2 L450.4,60.3 L453.9,61.5 L457.3,62.7 L460.8,64 L464.2,65.3 L467.6,66.8 L471.1,68.3 L474.6,69.9 L478,71.5 L481.5,73.3 L484.9,75.1 L488.4,77 L491.8,79 L495.2,81.2 L498.7,83.4 L502.1,85.7 L505.6,88.2 L509,90.8 L512.5,93.5 L516,96.3 L519.4,99.3 L522.9,102.4 L526.3,105.7 L529.8,109.1 L533.2,112.7 L536.6,116.5 L540.1,120.4 L543.5,124.6 L547,128.9 L550.5,133.5 L553.9,138.3 L557.4,143.3 L560.8,148.5 L564.2,154 L567.7,159.7 L571.2,165.7 L574.6,172 L578,178.5 L581.5,185.3 L585,192.4 L588.4,199.7 L591.9,207.3 L595.3,215.3 L598.8,223.4 L602.2,231.9 L605.7,240.6 L609.1,249.6 L612.5,258.8 L616,268.3"/>
+                <path class="ref" d="M64,69.1 H616"/>
+                <path class="ref-warn" d="M338.5,45.5 H585.3 V193.2"/>
+                <circle class="dot" cx="113.1" cy="69.1" r="3.6"/>
+                <circle class="dot-alt" cx="472.9" cy="69.1" r="3.6"/>
+                <circle class="dot" cx="338.5" cy="45.5" r="4.5"/>
+                <circle class="dot-warn" cx="585.3" cy="193.2" r="4.5"/>
+                <text x="330" y="36" text-anchor="end" class="annot">MLE: β₁ = −4.02, ℓ = −9.59</text>
+                <text x="462" y="39" text-anchor="middle" class="annot-warn">LRT = 2 × drop = 24.05</text>
+                <text x="576" y="214" text-anchor="end" class="annot">intercept-only: β₁ = 0, ℓ = −21.62</text>
+                <text x="72" y="94" class="annot-alt">95% cutoff, ℓmax − 1.92</text>
+                <text x="340" y="278" text-anchor="middle" class="annot-alt">95% profile CI for β₁: [−7.70, −1.83]</text>
+                <text x="52" y="238.7" text-anchor="end" class="tick">−25</text>
+                <text x="52" y="177.3" text-anchor="end" class="tick">−20</text>
+                <text x="52" y="116" text-anchor="end" class="tick">−15</text>
+                <text x="52" y="54.6" text-anchor="end" class="tick">−10</text>
+                <text x="94.7" y="310" text-anchor="middle" class="tick">−8</text>
+                <text x="217.3" y="310" text-anchor="middle" class="tick">−6</text>
+                <text x="340" y="310" text-anchor="middle" class="tick">−4</text>
+                <text x="462.7" y="310" text-anchor="middle" class="tick">−2</text>
+                <text x="585.3" y="310" text-anchor="middle" class="tick">0</text>
+                <text x="340" y="332" text-anchor="middle" class="axis-label">Slope β₁ on wt (log-odds per 1,000 lb)</text>
+                <text x="17" y="158" text-anchor="middle" transform="rotate(-90 17 158)" class="axis-label">Profiled log-likelihood ℓ(β₁)</text>
+              </svg>
+            </div>
+            <figcaption>Profile log-likelihood for β<sub>1</sub> (wt), with β<sub>0</sub> re-optimized at each value. The peak is the MLE (β<sub>1</sub> = −4.02, ℓ = −9.59). The vertical drop to β<sub>1</sub> = 0 gives the likelihood-ratio statistic: 2 × (21.615 − 9.588) = 24.054. The horizontal line at ℓ<sub>max</sub> − 1.92 cuts the curve at the 95% profile-likelihood interval, [−7.70, −1.83]. Notice the asymmetry: the curve falls more slowly on the left.</figcaption>
+          </figure>
+          <ul>
+            <li><strong>Why they disagree here.</strong> With n = 32 and a strong effect, the log-likelihood is visibly asymmetric. The Wald test uses only the local curvature at the peak and assumes a symmetric quadratic; the likelihood-ratio test uses the actual drop in ℓ. So the Wald p-value is 0.005, while the LRT p-value is 9.4e−7. Both are asymptotic approximations; they agree in large samples.</li>
+            <li><strong>What to report.</strong> For logistic models, especially small samples or large effects, report likelihood-ratio tests and profile-likelihood confidence intervals. The profile interval is narrower on the upper side (OR 0.160 versus Wald 0.299) and extends further on the lower side (0.00045 versus 0.0011), matching the asymmetry of the curve. Do not read the asterisks in <code>summary()</code> as the final word.</li>
+            <li><strong>The conclusion is unchanged here.</strong> Both tests give very small p-values and an OR well below 1. The disagreement is a warning about the approximation, not a contradiction.</li>
+          </ul>
+        </section>
+
+        <section id="predictions">
+          <h2>5. Predicted probabilities and the 0.5 boundary</h2>
+          <p class="why"><strong>Why it matters:</strong> the model predicts probabilities, not classes. Classification requires a threshold; the natural default is p &gt; 0.5, which is exactly where the log-odds η = 0.</p>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:38-42</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r"># --- 5. Predictions and the 0.5 boundary -------------------------
+new &lt;- data.frame(wt = c(2, 3, 4))
+<mark class="hl-line">cat(&quot;predicted P(manual) at wt = 2, 3, 4:&quot;,</mark>
+    round(predict(fit, newdata = new, type = &quot;response&quot;), 3), &quot;\n&quot;)
+<mark class="hl-line">cat(&quot;wt where P(manual) = 0.5:&quot;, round(-coef(fit)[1] / coef(fit)[2], 3), &quot;\n&quot;)</mark></code></pre>
+</div>
+          <p>The script prints <code>predicted P(manual) at wt = 2, 3, 4: 0.982 0.492 0.017</code> and <code>wt where P(manual) = 0.5: 2.992</code>.</p>
+          <figure>
+            <div class="fig-scroll">
+              <svg viewBox="0 0 640 340" role="img" aria-labelledby="fig4-title fig4-desc" class="fig-svg">
+                <title id="fig4-title">Fitted logistic curve for transmission against weight with the 0.5 boundary</title>
+                <desc id="fig4-desc">Scatter of manual and automatic cars by weight with a decreasing S-shaped fitted probability curve, a horizontal line at probability 0.5, a vertical boundary at weight 2.99, and marked predictions at weights 2, 3 and 4.</desc>
+                <path class="grid" d="M64,259.5 H616 M64,208.8 H616 M64,158 H616 M64,107.2 H616 M64,56.5 H616 M133,26 V290 M202,26 V290 M271,26 V290 M340,26 V290 M409,26 V290 M478,26 V290 M547,26 V290"/>
+                <path class="axis" d="M64,290 H616 M64,26 V290"/>
+                <path class="ref" d="M64,158 H616"/>
+                <path class="ref-warn" d="M269.9,26 V290"/>
+                <circle class="pt p1" cx="218.6" cy="56.5" r="3.6"/><circle class="pt p1" cx="253.8" cy="56.5" r="3.6"/><circle class="pt p1" cx="177.2" cy="56.5" r="3.6"/><circle class="pt p0" cx="300.7" cy="259.5" r="3.6"/><circle class="pt p0" cx="331.7" cy="259.5" r="3.6"/><circle class="pt p0" cx="334.5" cy="259.5" r="3.6"/><circle class="pt p0" cx="349.7" cy="259.5" r="3.6"/><circle class="pt p0" cx="297.2" cy="259.5" r="3.6"/><circle class="pt p0" cx="291.7" cy="259.5" r="3.6"/><circle class="pt p0" cx="331.7" cy="259.5" r="3.6"/><circle class="pt p0" cx="331.7" cy="259.5" r="3.6"/><circle class="pt p0" cx="418.7" cy="259.5" r="3.6"/><circle class="pt p0" cx="371.7" cy="259.5" r="3.6"/><circle class="pt p0" cx="378.6" cy="259.5" r="3.6"/><circle class="pt p0" cx="581.5" cy="259.5" r="3.6"/><circle class="pt p0" cx="605.5" cy="259.5" r="3.6"/>
+                <circle class="pt p0" cx="594.6" cy="259.5" r="3.6"/><circle class="pt p1" cx="160.6" cy="56.5" r="3.6"/><circle class="pt p1" cx="79.9" cy="56.5" r="3.6"/><circle class="pt p1" cx="110.2" cy="56.5" r="3.6"/><circle class="pt p0" cx="197.2" cy="259.5" r="3.6"/><circle class="pt p0" cx="342.8" cy="259.5" r="3.6"/><circle class="pt p0" cx="331.0" cy="259.5" r="3.6"/><circle class="pt p0" cx="386.9" cy="259.5" r="3.6"/><circle class="pt p0" cx="387.6" cy="259.5" r="3.6"/><circle class="pt p1" cx="124.0" cy="56.5" r="3.6"/><circle class="pt p1" cx="152.3" cy="56.5" r="3.6"/><circle class="pt p1" cx="65.8" cy="56.5" r="3.6"/><circle class="pt p1" cx="294.5" cy="56.5" r="3.6"/><circle class="pt p1" cx="239.3" cy="56.5" r="3.6"/><circle class="pt p1" cx="349.7" cy="56.5" r="3.6"/><circle class="pt p1" cx="240.6" cy="56.5" r="3.6"/>
+                <path class="curve" d="M64,57 L68.6,57 L73.2,57.1 L77.8,57.2 L82.4,57.3 L87,57.4 L91.6,57.6 L96.2,57.7 L100.8,57.9 L105.4,58.1 L110,58.4 L114.6,58.6 L119.2,58.9 L123.8,59.3 L128.4,59.7 L133,60.1 L137.6,60.7 L142.2,61.2 L146.8,61.9 L151.4,62.7 L156,63.5 L160.6,64.5 L165.2,65.6 L169.8,66.9 L174.4,68.3 L179,69.8 L183.6,71.6 L188.2,73.6 L192.8,75.8 L197.4,78.3 L202,81.1 L206.6,84.1 L211.2,87.5 L215.8,91.2 L220.4,95.2 L225,99.6 L229.6,104.4 L234.2,109.4 L238.8,114.9 L243.4,120.6 L248,126.6 L252.6,132.9 L257.2,139.4 L261.8,146 L266.4,152.8 L271,159.6 L275.6,166.4 L280.2,173.1 L284.8,179.7 L289.4,186.1 L294,192.3 L298.6,198.1 L303.2,203.7 L307.8,209 L312.4,213.9 L317,218.5 L321.6,222.7 L326.2,226.6 L330.8,230.1 L335.4,233.3 L340,236.2 L344.6,238.9 L349.2,241.2 L353.8,243.3 L358.4,245.2 L363,246.9 L367.6,248.4 L372.2,249.7 L376.8,250.9 L381.4,252 L386,252.9 L390.6,253.7 L395.2,254.4 L399.8,255 L404.4,255.6 L409,256.1 L413.6,256.5 L418.2,256.9 L422.8,257.2 L427.4,257.5 L432,257.8 L436.6,258 L441.2,258.2 L445.8,258.3 L450.4,258.5 L455,258.6 L459.6,258.7 L464.2,258.8 L468.8,258.9 L473.4,259 L478,259.1 L482.6,259.1 L487.2,259.2 L491.8,259.2 L496.4,259.3 L501,259.3 L505.6,259.3 L510.2,259.4 L514.8,259.4 L519.4,259.4 L524,259.4 L528.6,259.4 L533.2,259.4 L537.8,259.5 L542.4,259.5 L547,259.5 L551.6,259.5 L556.2,259.5 L560.8,259.5 L565.4,259.5 L570,259.5 L574.6,259.5 L579.2,259.5 L583.8,259.5 L588.4,259.5 L593,259.5 L597.6,259.5 L602.2,259.5 L606.8,259.5 L611.4,259.5 L616,259.5"/>
+                <circle class="dot" cx="133" cy="60.1" r="4.5"/>
+                <circle class="dot" cx="271" cy="159.6" r="4.5"/>
+                <circle class="dot" cx="409" cy="256.1" r="4.5"/>
+                <text x="278" y="40" class="annot-alt">p = 0.5 boundary: wt ≈ 2.99</text>
+                <text x="142" y="40" class="annot">wt = 2 → p = 0.982</text>
+                <text x="281" y="150" class="annot">wt = 3 → p = 0.492</text>
+                <text x="419" y="246" class="annot">wt = 4 → p = 0.017</text>
+                <text x="52" y="263.5" text-anchor="end" class="tick">0</text>
+                <text x="52" y="212.8" text-anchor="end" class="tick">0.25</text>
+                <text x="52" y="162" text-anchor="end" class="tick">0.5</text>
+                <text x="52" y="111.2" text-anchor="end" class="tick">0.75</text>
+                <text x="52" y="60.5" text-anchor="end" class="tick">1</text>
+                <text x="64" y="310" text-anchor="middle" class="tick">1.5</text>
+                <text x="133" y="310" text-anchor="middle" class="tick">2</text>
+                <text x="202" y="310" text-anchor="middle" class="tick">2.5</text>
+                <text x="271" y="310" text-anchor="middle" class="tick">3</text>
+                <text x="340" y="310" text-anchor="middle" class="tick">3.5</text>
+                <text x="409" y="310" text-anchor="middle" class="tick">4</text>
+                <text x="478" y="310" text-anchor="middle" class="tick">4.5</text>
+                <text x="547" y="310" text-anchor="middle" class="tick">5</text>
+                <text x="616" y="310" text-anchor="middle" class="tick">5.5</text>
+                <text x="340" y="332" text-anchor="middle" class="axis-label">Weight wt (1000 lb)</text>
+                <text x="17" y="158" text-anchor="middle" transform="rotate(-90 17 158)" class="axis-label">Predicted P(manual)</text>
+              </svg>
+            </div>
+            <figcaption>Fitted logistic curve for <code>am ~ wt</code>. Points are the observed 0/1 outcomes (magenta = manual, blue = automatic); the horizontal line is p = 0.5 and the vertical line is its solution, wt = 2.99. Marked predictions from the script: 0.982 at wt = 2, 0.492 at wt = 3, and 0.017 at wt = 4. Unlike the OLS line, the curve cannot leave [0, 1].</figcaption>
+          </figure>
+          <ul>
+            <li><strong>Link scale versus response scale.</strong> <code>predict(fit, newdata, type = "response")</code> applies the inverse link and returns p. Without <code>type = "response"</code> it returns the linear predictor η. At wt = 2, 3, 4 those are 3.992, −0.032, −4.056, and logistic maps them to 0.982, 0.492, 0.017.</li>
+            <li><strong>Where does the 0.5 boundary come from?</strong> Set p = 0.5, so η = 0, and solve β<sub>0</sub> + β<sub>1</sub>wt = 0: wt = −β<sub>0</sub>/β<sub>1</sub> = −12.040 / (−4.024) = 2.992. Cars lighter than 2.992 get p &gt; 0.5 and are classified manual; heavier cars are classified automatic.</li>
+            <li><strong>Boundaries are linear on the log-odds scale.</strong> With the two predictors from section 6, η = 0 is 18.866 − 8.083 wt + 0.036 hp = 0, or wt = 2.334 + 0.00445 hp: a straight line in predictor space. On the probability scale it appears only through the S-shaped curve.</li>
+            <li><strong>Do not extrapolate far.</strong> The observed weights run from 1.513 to 5.424. Beyond that range the formula still gives valid-looking probabilities, but they are driven entirely by the model's shape, not by data; the curve approaches 0 and 1 without reaching them for finite wt.</li>
+          </ul>
+        </section>
+
+        <section id="multiple-predictors">
+          <h2>6. Multiple predictors: adjustment and nested models</h2>
+          <p class="why"><strong>Why it matters:</strong> in a model with several predictors, each coefficient describes the change associated with one predictor while the others are held fixed. That is a different question from a single-predictor slope, so estimates and p-values can shift.</p>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:44-47</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r"># --- 6. More predictors: adjustment and a likelihood-ratio test ---
+<mark class="hl-line">fit2 &lt;- glm(am ~ wt + hp, data = mtcars, family = binomial)</mark>
+print(round(summary(fit2)$coef, 3))
+<mark class="hl-line">print(anova(fit, fit2, test = &quot;Chisq&quot;))   # does hp add explanatory power?</mark></code></pre>
+</div>
+          <p>The larger model gives coefficients (Intercept) 18.866, wt −8.083, and hp 0.036; the <code>anova()</code> table shows residual deviance falling from 19.176 to 10.059 with <code>Deviance 9.117</code>, 1 df, and <code>Pr(&gt;Chi) 0.002532</code>.</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Model</th><th class="num">Parameters k</th><th class="num">Max ℓ</th><th class="num">Residual deviance</th><th class="num">AIC</th></tr></thead>
+              <tbody>
+                <tr><td><code>am ~ wt</code></td><td class="num">2</td><td class="num">−9.588</td><td class="num">19.176</td><td class="num">23.176</td></tr>
+                <tr><td><code>am ~ wt + hp</code></td><td class="num">3</td><td class="num">−5.030</td><td class="num">10.059</td><td class="num">16.059</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <ul>
+            <li><strong>The likelihood-ratio test for a new term.</strong> The two models are nested and fitted to the same 32 cars, so their deviance difference is a likelihood-ratio statistic: 19.176 − 10.059 = 9.117 on 1 df, p = 0.0025. Adding <code>hp</code> improves the fit far more than chance would explain if its coefficient were zero. AIC agrees: 23.176 → 16.059, a drop of 7.12 (lower is better, with a penalty of 2 per parameter).</li>
+            <li><strong>Adjusted versus marginal coefficients.</strong> The <code>wt</code> coefficient changes from −4.024 alone to −8.083 with <code>hp</code> in the model. <code>wt</code> and <code>hp</code> are correlated (r = 0.659). The single-predictor slope describes the marginal association, with hp left in the error term; the multiple-regression slope holds hp fixed. Neither is wrong; they answer different questions. Be explicit about which one you are reporting.</li>
+            <li><strong>Odds ratios in the adjusted model.</strong> Holding <code>hp</code> fixed, one extra 1,000 lb multiplies the odds of manual by exp(−8.083) = 0.00031; per 100 lb, exp(−0.808) = 0.446. Holding weight fixed, one extra horsepower multiplies the odds by exp(0.036) = 1.037 (about 3.7% higher odds per hp). The intercept odds ratio is again an extrapolation at wt = 0, hp = 0.</li>
+            <li><strong>Wald versus LRT, again.</strong> <code>summary()</code> gives hp a Wald z = 2.044 and p = 0.041; <code>anova()</code> gives p = 0.0025. Same small-sample asymmetry as in section 4; report the likelihood-ratio test.</li>
+            <li><strong>Data support matters.</strong> The adjusted slope for <code>wt</code> holds <code>hp</code> fixed, but <code>wt</code> and <code>hp</code> vary together in these data, so the estimate relies on the model's linearity across combinations that are sparsely observed. With only 32 cars and 13 manual events, adding many predictors quickly overfits; every parameter is estimated from the same small sample.</li>
+          </ul>
+        </section>
+
+        <section id="evaluation">
+          <h2>7. Evaluating the classifier: thresholds, ROC, and Brier</h2>
+          <p class="why"><strong>Why it matters:</strong> a probability becomes a 0/1 decision only after you choose a threshold. Accuracy alone hides the trade-off between kinds of errors, and with unbalanced classes it can look excellent for a useless classifier.</p>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:49-58</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r"># --- 7. Evaluating the classifier --------------------------------
+p &lt;- predict(fit, type = &quot;response&quot;)
+y &lt;- mtcars$am
+<mark class="hl-line">for (thr in c(0.2, 0.5, 0.8)) {</mark>
+  hat &lt;- as.integer(p &gt; thr)
+  tp &lt;- sum(hat == 1 &amp; y == 1); fn &lt;- sum(hat == 0 &amp; y == 1)
+  fp &lt;- sum(hat == 1 &amp; y == 0); tn &lt;- sum(hat == 0 &amp; y == 0)
+<mark class="hl-line">  cat(sprintf(&quot;cutoff %.1f: accuracy %.3f, sensitivity %.3f, specificity %.3f\n&quot;,</mark>
+<mark class="hl-line">              thr, (tp + tn) / length(y), tp / (tp + fn), tn / (tn + fp)))</mark>
+}</code></pre>
+</div>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:59-63</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r">n1 &lt;- sum(y == 1); n0 &lt;- sum(y == 0)
+<mark class="hl-line">auc &lt;- (sum(rank(p)[y == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0)</mark>
+<mark class="hl-line">cat(&quot;AUC:&quot;, round(auc, 3),</mark>
+<mark class="hl-line">    &quot;| Brier:&quot;, round(mean((p - y)^2), 3),</mark>
+<mark class="hl-line">    &quot;| base-rate Brier:&quot;, round(mean((mean(y) - y)^2), 3), &quot;\n&quot;)</mark></code></pre>
+</div>
+          <p>The cutoff loop prints one row per threshold: at 0.5, accuracy is 0.906, sensitivity 0.846, specificity 0.947. The AUC is 0.933; the Brier score is 0.090, compared with 0.241 for a constant base-rate forecast.</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th></th><th class="num">Predicted automatic (0)</th><th class="num">Predicted manual (1)</th></tr></thead>
+              <tbody>
+                <tr><th>Actual automatic (0)</th><td class="num">18 &nbsp;(true negative)</td><td class="num">1 &nbsp;(false positive)</td></tr>
+                <tr><th>Actual manual (1)</th><td class="num">2 &nbsp;(false negative)</td><td class="num">11 &nbsp;(true positive)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th class="num">Cutoff</th><th class="num">Accuracy</th><th class="num">Sensitivity</th><th class="num">Specificity</th></tr></thead>
+              <tbody>
+                <tr><td class="num">0.2</td><td class="num">0.844</td><td class="num">0.923</td><td class="num">0.789</td></tr>
+                <tr><td class="num">0.5</td><td class="num">0.906</td><td class="num">0.846</td><td class="num">0.947</td></tr>
+                <tr><td class="num">0.8</td><td class="num">0.812</td><td class="num">0.615</td><td class="num">0.947</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figure>
+            <div class="fig-scroll">
+              <svg viewBox="0 0 640 360" role="img" aria-labelledby="fig5-title fig5-desc" class="fig-svg">
+                <title id="fig5-title">ROC curve for the weight-only logistic regression</title>
+                <desc id="fig5-desc">ROC curve plotting true positive rate against false positive rate, with a shaded area of 0.933, the point for cutoff 0.5 at sensitivity 0.846 and false positive rate 0.053, and a dashed chance diagonal.</desc>
+                <path class="grid" d="M134,34 V314 M204,34 V314 M274,34 V314 M134,244 H344 M134,174 H344 M134,104 H344"/>
+                <path class="axis" d="M64,314 H344 M64,34 V314"/>
+                <path class="roc-area" d="M64,314 L64,314 L64,314 L64,292.5 L64,270.9 L64,249.4 L64,227.8 L64,206.3 L64,184.8 L64,163.2 L78.7,163.2 L78.7,141.7 L78.7,120.2 L78.7,98.6 L78.7,77.1 L93.5,77.1 L93.5,55.5 L108.2,55.5 L122.9,55.5 L137.7,55.5 L181.9,55.5 L196.6,55.5 L211.4,55.5 L226.1,34 L240.8,34 L255.6,34 L270.3,34 L285.1,34 L299.8,34 L314.5,34 L329.3,34 L344,34 L344,314 L64,314 Z"/>
+                <path class="ref" d="M64,314 L344,34"/>
+                <path class="roc-curve" d="M64,314 L64,314 L64,314 L64,292.5 L64,270.9 L64,249.4 L64,227.8 L64,206.3 L64,184.8 L64,163.2 L78.7,163.2 L78.7,141.7 L78.7,120.2 L78.7,98.6 L78.7,77.1 L93.5,77.1 L93.5,55.5 L108.2,55.5 L122.9,55.5 L137.7,55.5 L181.9,55.5 L196.6,55.5 L211.4,55.5 L226.1,34 L240.8,34 L255.6,34 L270.3,34 L285.1,34 L299.8,34 L314.5,34 L329.3,34 L344,34"/>
+                <circle class="dot" cx="78.7" cy="77.1" r="4.5"/>
+                <path class="grid" d="M372,34 V314"/>
+                <text x="386" y="74" class="annot-big">AUC = 0.933</text>
+                <text x="386" y="106" class="annot-muted">Probability that a random manual car</text>
+                <text x="386" y="123" class="annot-muted">scores above a random automatic car.</text>
+                <text x="386" y="163" class="annot">Dot: cutoff 0.50</text>
+                <text x="386" y="181" class="annot-muted">sensitivity = 0.846</text>
+                <text x="386" y="198" class="annot-muted">false positive rate = 0.053</text>
+                <text x="386" y="238" class="annot-muted">Dashed line: chance (AUC = 0.5)</text>
+                <text x="386" y="256" class="annot-muted">Perfect ranking: AUC = 1</text>
+                <text x="54" y="318" text-anchor="end" class="tick">0</text>
+                <text x="54" y="248" text-anchor="end" class="tick">0.25</text>
+                <text x="54" y="178" text-anchor="end" class="tick">0.5</text>
+                <text x="54" y="108" text-anchor="end" class="tick">0.75</text>
+                <text x="54" y="38" text-anchor="end" class="tick">1</text>
+                <text x="64" y="330" text-anchor="middle" class="tick">0</text>
+                <text x="134" y="330" text-anchor="middle" class="tick">0.25</text>
+                <text x="204" y="330" text-anchor="middle" class="tick">0.5</text>
+                <text x="274" y="330" text-anchor="middle" class="tick">0.75</text>
+                <text x="344" y="330" text-anchor="middle" class="tick">1</text>
+                <text x="204" y="352" text-anchor="middle" class="axis-label">False positive rate (1 − specificity)</text>
+                <text x="19" y="174" text-anchor="middle" transform="rotate(-90 19 174)" class="axis-label">True positive rate (sensitivity)</text>
+              </svg>
+            </div>
+            <figcaption>ROC curve for <code>am ~ wt</code>, computed on the same 32 cars. As the cutoff moves, the curve plots sensitivity (true-positive rate) against 1 − specificity (false-positive rate). The dot is the 0.5 cutoff (false positive rate 0.053, sensitivity 0.846). The dashed diagonal is chance (AUC = 0.5); the shaded area is the AUC = 0.933.</figcaption>
+          </figure>
+          <ul>
+            <li><strong>Thresholds trade error types.</strong> A lower cutoff flags more cars as manual: at 0.2 sensitivity rises to 0.923, but false positives push specificity down to 0.789. A higher cutoff (0.8) is conservative: specificity stays 0.947, while sensitivity falls to 0.615 and five manual cars are missed. Accuracy happens to peak at 0.5 here, but the right threshold depends on the relative cost of a false positive versus a false negative.</li>
+            <li><strong>Accuracy needs a baseline.</strong> Always predicting automatic gives 19/32 = 0.594 accuracy with sensitivity 0. Here the model's 0.906 is clearly better. On a dataset with 99% automatic cars, a model that predicts "automatic" for every car would have 99% accuracy and be useless. Report the confusion matrix, sensitivity, and specificity alongside accuracy.</li>
+            <li><strong>AUC is threshold-free and about ranking.</strong> It equals the probability that a randomly chosen manual car gets a higher predicted probability than a randomly chosen automatic car. The script computes it from ranks (the Mann–Whitney U formula): <code>(sum(rank(p)[y == 1]) − n1(n1 + 1)/2) / (n1 n0)</code>. 0.5 is random ranking; 1.0 is perfect ordering.</li>
+            <li><strong>Brier score is about the probabilities themselves.</strong> It is the mean squared error of the probability forecasts, <code>mean((p − y)^2)</code> = 0.090, versus 0.241 for always forecasting the base rate 13/32. Lower is better. AUC rewards good ordering; Brier rewards probabilities that are close to the outcomes (sharp and calibrated). A model can rank well and still be over- or under-confident, and vice versa.</li>
+            <li><strong>These numbers are in-sample.</strong> The model was fitted and evaluated on the same 32 cars, so the metrics are optimistic. In a real analysis, fit on a training split and choose/evaluate the threshold and metrics on held-out data or with cross-validation.</li>
+          </ul>
+        </section>
+
+        <section id="separation">
+          <h2>8. When MLE breaks: separation</h2>
+          <p class="why"><strong>Why it matters:</strong> maximum likelihood needs a maximum. If a predictor perfectly separates the outcomes, the likelihood keeps increasing as the coefficients grow without bound; software returns huge numbers and a warning, not a usable model.</p>
+          <div class="code-block">
+  <div class="code-head"><span class="code-label">main.R:65-69</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-r"># --- 8. When MLE breaks: perfect separation ----------------------
+<mark class="hl-line">sep &lt;- data.frame(x = 1:6, y = c(0, 0, 0, 1, 1, 1))</mark>
+<mark class="hl-line">sep_fit &lt;- glm(y ~ x, data = sep, family = binomial)  # warns: fitted 0 or 1</mark>
+print(signif(summary(sep_fit)$coef, 3))
+cat(&quot;fitted probabilities:&quot;, round(fitted(sep_fit), 3), &quot;\n&quot;)</code></pre>
+</div>
+          <p>Here <code>x = 1, 2, 3</code> all have <code>y = 0</code> and <code>x = 4, 5, 6</code> all have <code>y = 1</code>. The script prints the warning <code>glm.fit: fitted probabilities numerically 0 or 1 occurred</code>, coefficients <strong>−165.0</strong> (intercept) and <strong>47.2</strong> (slope), standard errors near <strong>408,000</strong> and <strong>115,000</strong>, z-values around 0.0004, p-values 1, and fitted probabilities <code>0 0 0 1 1 1</code>.</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th></th><th class="num">am ~ wt (n = 32, overlapping)</th><th class="num">y ~ x (n = 6, separated)</th></tr></thead>
+              <tbody>
+                <tr><td>Slope</td><td class="num">−4.02</td><td class="num">47.2</td></tr>
+                <tr><td>Standard error</td><td class="num">1.44</td><td class="num">115,000</td></tr>
+                <tr><td>Wald z</td><td class="num">−2.80</td><td class="num">0.00041</td></tr>
+                <tr><td>Wald p-value</td><td class="num">0.005</td><td class="num">1.000</td></tr>
+                <tr><td>Fitted probabilities</td><td class="num">5.6e−5 … 0.997</td><td class="num">0, 0, 0, 1, 1, 1</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figure>
+            <div class="fig-scroll">
+              <svg viewBox="0 0 640 340" role="img" aria-labelledby="fig6-title fig6-desc" class="fig-svg">
+                <title id="fig6-title">Log-likelihood for a perfectly separated sample rises toward zero without a peak</title>
+                <desc id="fig6-desc">A log-likelihood curve that increases monotonically from minus 4.16 at slope zero and flattens just below zero as the slope grows to seventy, with a dot at slope 47.2 where glm stopped and a dashed line at zero.</desc>
+                <path class="grid" d="M64,261.9 H616 M64,205.7 H616 M64,149.6 H616 M64,93.4 H616 M142.9,26 V290 M221.7,26 V290 M300.6,26 V290 M379.4,26 V290 M458.3,26 V290 M537.1,26 V290"/>
+                <path class="axis" d="M64,290 H616 M64,26 V290"/>
+                <path class="ref" d="M64,37.2 H616"/>
+                <path class="curve" d="M64,270.8 L68.6,162.5 L73.2,111 L77.8,85.6 L82.4,71.4 L87,62.2 L91.6,55.8 L96.2,51.2 L100.8,47.7 L105.4,45.1 L110,43.2 L114.6,41.7 L119.2,40.6 L123.8,39.7 L128.4,39.1 L133,38.6 L137.6,38.3 L142.2,38 L146.8,37.8 L151.4,37.7 L156,37.6 L160.6,37.5 L165.2,37.4 L169.8,37.4 L174.4,37.3 L179,37.3 L183.6,37.3 L188.2,37.3 L192.8,37.3 L197.4,37.3 L202,37.3 L206.6,37.2 L211.2,37.2 L215.8,37.2 L220.4,37.2 L225,37.2 L229.6,37.2 L234.2,37.2 L238.8,37.2 L243.4,37.2 L248,37.2 L252.6,37.2 L257.2,37.2 L261.8,37.2 L266.4,37.2 L271,37.2 L275.6,37.2 L280.2,37.2 L284.8,37.2 L289.4,37.2 L294,37.2 L298.6,37.2 L303.2,37.2 L307.8,37.2 L312.4,37.2 L317,37.2 L321.6,37.2 L326.2,37.2 L330.8,37.2 L335.4,37.2 L340,37.2 L344.6,37.2 L349.2,37.2 L353.8,37.2 L358.4,37.2 L363,37.2 L367.6,37.2 L372.2,37.2 L376.8,37.2 L381.4,37.2 L386,37.2 L390.6,37.2 L395.2,37.2 L399.8,37.2 L404.4,37.2 L409,37.2 L413.6,37.2 L418.2,37.2 L422.8,37.2 L427.4,37.2 L432,37.2 L436.6,37.2 L441.2,37.2 L445.8,37.2 L450.4,37.2 L455,37.2 L459.6,37.2 L464.2,37.2 L468.8,37.2 L473.4,37.2 L478,37.2 L482.6,37.2 L487.2,37.2 L491.8,37.2 L496.4,37.2 L501,37.2 L505.6,37.2 L510.2,37.2 L514.8,37.2 L519.4,37.2 L524,37.2 L528.6,37.2 L533.2,37.2 L537.8,37.2 L542.4,37.2 L547,37.2 L551.6,37.2 L556.2,37.2 L560.8,37.2 L565.4,37.2 L570,37.2 L574.6,37.2 L579.2,37.2 L583.8,37.2 L588.4,37.2 L593,37.2 L597.6,37.2 L602.2,37.2 L606.8,37.2 L611.4,37.2 L616,37.2"/>
+                <circle class="dot-warn" cx="436.4" cy="37.2" r="4.5"/>
+                <text x="606" y="54" text-anchor="end" class="annot-alt">ℓ → 0: likelihood → 1</text>
+                <text x="436" y="84" text-anchor="middle" class="annot">glm stops here: β₁ ≈ 47.2</text>
+                <text x="436" y="101" text-anchor="middle" class="annot-muted">fitted probabilities round to 0 and 1</text>
+                <text x="300" y="172" text-anchor="middle" class="annot">The log-likelihood keeps rising toward 0;</text>
+                <text x="300" y="190" text-anchor="middle" class="annot">no finite slope maximizes it.</text>
+                <text x="52" y="265.9" text-anchor="end" class="tick">−4</text>
+                <text x="52" y="209.7" text-anchor="end" class="tick">−3</text>
+                <text x="52" y="153.6" text-anchor="end" class="tick">−2</text>
+                <text x="52" y="97.4" text-anchor="end" class="tick">−1</text>
+                <text x="52" y="41.2" text-anchor="end" class="tick">0</text>
+                <text x="64" y="310" text-anchor="middle" class="tick">0</text>
+                <text x="142.9" y="310" text-anchor="middle" class="tick">10</text>
+                <text x="221.7" y="310" text-anchor="middle" class="tick">20</text>
+                <text x="300.6" y="310" text-anchor="middle" class="tick">30</text>
+                <text x="379.4" y="310" text-anchor="middle" class="tick">40</text>
+                <text x="458.3" y="310" text-anchor="middle" class="tick">50</text>
+                <text x="537.1" y="310" text-anchor="middle" class="tick">60</text>
+                <text x="616" y="310" text-anchor="middle" class="tick">70</text>
+                <text x="340" y="332" text-anchor="middle" class="axis-label">Slope β₁ (separation demo)</text>
+                <text x="17" y="158" text-anchor="middle" transform="rotate(-90 17 158)" class="axis-label">Log-likelihood ℓ(β₁)</text>
+              </svg>
+            </div>
+            <figcaption>Profile log-likelihood for the slope β<sub>1</sub> in the separation demo (the intercept is at its optimal value −3.5β<sub>1</sub> by symmetry). The log-likelihood rises from −4.16 at β<sub>1</sub> = 0 toward 0 as the slope grows, never attaining a finite peak. <code>glm()</code> stops at β<sub>1</sub> ≈ 47.2 (dot), where the fitted probabilities round to 0 and 1.</figcaption>
+          </figure>
+          <ul>
+            <li><strong>Why there is no maximum.</strong> For any finite slope, making the logistic curve between x = 3 and x = 4 steeper moves the in-sample probabilities closer to the observed 0s and 1s, so the likelihood strictly increases. The supremum is 1 (ℓ = 0) at an infinite slope. <code>glm()</code> halts when the fitted values round to exactly 0 and 1; the coefficients are artifacts of the stopping rule, not estimates.</li>
+            <li><strong>Warnings are the tell.</strong> Watch for <code>glm.fit: fitted probabilities numerically 0 or 1 occurred</code> or <code>algorithm did not converge</code>, coefficients that are huge relative to the predictor's scale, standard errors even larger, and fitted probabilities at exactly 0 or 1. Here the Wald test is meaningless: z collapses to about 0.0004 and p becomes 1, which does not mean "no association".</li>
+            <li><strong>Separation is a property of the sample.</strong> It can be complete (a predictor or combination of predictors perfectly separates the classes) or quasi-complete (all but a few points). A small sample like this can show separation even when the population relationship is finite; it is not evidence of an infinitely strong effect.</li>
+            <li><strong>What to do.</strong> Do not interpret the fitted model. Simplify (drop or combine the offending predictor), collect more data with overlapping classes, or fit a penalized likelihood such as Firth's bias-reduced logistic regression or ridge/LASSO logistic regression, which keep coefficients finite. Some software also detects separation explicitly.</li>
+            <li><strong>Near-separation still leaves fingerprints.</strong> The weight model's fitted probabilities range from 5.6e−5 to 0.997 — not exactly 0 or 1, so MLE exists, but the likelihood is still asymmetric and the CIs wide (section 4).</li>
+          </ul>
+        </section>
+
+        <section id="pitfalls">
+          <h2>Common pitfalls</h2>
+          <ul>
+            <li><strong>Reading an odds ratio as a probability ratio.</strong> exp(β) multiplies odds, not probabilities. With β<sub>wt</sub> = −4.024, an OR of 0.018 per 1,000 lb does not mean P(manual) is multiplied by 0.018; section 4 shows p moving from 0.492 to 0.017 over the same interval while the OR is 0.018.</li>
+            <li><strong>Trusting the intercept without looking at x = 0.</strong> The intercept is the log-odds at all predictors equal to zero. For <code>wt</code>, zero is far below the observed range, so its OR (169,460) is extrapolation. Center or standardize predictors when the intercept should be meaningful.</li>
+            <li><strong>Treating the summary's Wald p-values as exact.</strong> In this small sample, the Wald test for <code>wt</code> gives p = 0.005 while the likelihood-ratio test gives p = 9.4e−7; for <code>hp</code>, 0.041 versus 0.0025. Prefer likelihood-ratio tests and profile-likelihood intervals, especially in small samples, strong effects, or near-separation. They are still asymptotic approximations.</li>
+            <li><strong>Using 0.5 and accuracy without thinking.</strong> 0.5 is a default, not a law. Lowering or raising the cutoff trades sensitivity against specificity, and the best threshold depends on the costs of false positives and false negatives. With unbalanced classes, a majority-class predictor can have high accuracy and zero usefulness; always show the confusion matrix and class-specific rates.</li>
+            <li><strong>Evaluating on the data you fitted.</strong> The AUC 0.933, accuracy 0.906, and Brier 0.090 in section 7 are in-sample and optimistic. With 32 cars and 13 manual events, adding predictors quickly overfits; use a holdout set or cross-validation to make performance claims.</li>
+            <li><strong>Assuming linearity in probability.</strong> The model is linear in the predictors on the <em>log-odds</em> scale: a one-unit change in x adds β to log-odds everywhere, but changes p by different amounts depending on baseline risk. Check the linearity of log-odds for continuous predictors (plots, splines) rather than assuming a constant probability change.</li>
+            <li><strong>Confusing discrimination with calibration.</strong> AUC measures whether the model ranks manual cars above automatic ones; Brier score and calibration plots ask whether the predicted probabilities match reality. A model can have AUC 0.93 and still systematically say 0.9 when the truth is 0.7.</li>
+            <li><strong>Ignoring correlated predictors.</strong> In the multiple model, wt and hp are correlated (r = 0.659), and the wt coefficient roughly doubles when hp is added. Coefficients are adjusted for the other predictors; signs can flip and standard errors inflate. Interpret them as conditional associations and check which combinations of predictors actually occur in the data.</li>
+            <li><strong>Pushing on after a separation warning.</strong> When fitted probabilities hit 0 or 1 and coefficients and SEs explode, p-values are artifacts. Do not report the model as evidence of a strong effect; simplify, regularize (Firth/penalized), or collect more data.</li>
+          </ul>
+        </section>
+
+        <section id="takeaways">
+          <h2>Key Takeaways</h2>
+          <p>Logistic regression keeps a linear model, but moves it onto the log-odds scale and maps it back to probabilities with the logistic function, so predictions always stay in [0, 1]. The coefficients are chosen by maximum likelihood rather than least squares: each β is a change in log-odds, exp(β) is an odds ratio, and deviance and AIC measure how well a candidate model explains the observed 0/1 outcomes. Turn probabilities into decisions deliberately — choose the threshold and metric for the task, evaluate on data you did not fit on, prefer likelihood-ratio tests and profile intervals when samples are small, and treat warnings about 0/1 fitted probabilities as a sign that the MLE may not exist.</p>
+        </section>
+      </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/prism.min.js" data-manual></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-r.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+    <script>
+      (function () {
+        // Prism is loaded above with data-manual. Re-highlight here while preserving the
+        // static <mark> lines around key snippet lines. If Prism is unavailable,
+        // the unhighlighted code and its marks remain intact.
+        if (window.Prism && Prism.languages) {
+          document.querySelectorAll("pre code[class*='language-']").forEach(function (code) {
+            var match = code.className.match(/language-([\w-]+)/);
+            if (!match) return;
+            var grammar = Prism.languages[match[1]];
+            if (!grammar) return;
+            var sourceLines = code.innerHTML.split("\n");
+            var marked = sourceLines.map(function (line) { return /<mark[\s>]/.test(line); });
+            var highlighted = Prism.highlight(code.textContent, grammar, match[1]).split("\n");
+            if (highlighted.length !== sourceLines.length) return;
+            for (var i = 0; i < highlighted.length; i++) {
+              if (marked[i]) highlighted[i] = '<mark class="hl-line">' + highlighted[i] + "</mark>";
+            }
+            code.innerHTML = highlighted.join("\n");
+          });
+        }
+
+        // Copy buttons: copy the raw code text, without the mark tags or line numbers.
+        document.querySelectorAll(".code-block").forEach(function (block) {
+          var btn = block.querySelector(".copy-btn");
+          var code = block.querySelector("code");
+          if (!btn || !code) return;
+          var label = btn.textContent;
+          function done() {
+            btn.textContent = "Copied";
+            btn.classList.add("copied");
+            setTimeout(function () {
+              btn.textContent = label;
+              btn.classList.remove("copied");
+            }, 1400);
+          }
+          function fallback() {
+            var range = document.createRange();
+            range.selectNodeContents(code);
+            var selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            var ok = false;
+            try { ok = document.execCommand("copy"); } catch (e) {}
+            if (ok) {
+              selection.removeAllRanges();
+              done();
+            } else {
+              btn.textContent = "Press Ctrl+C";
+              setTimeout(function () { btn.textContent = label; }, 2600);
+            }
+          }
+          btn.addEventListener("click", function () {
+            var text = code.innerText;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              try {
+                navigator.clipboard.writeText(text).then(done, fallback);
+              } catch (e) {
+                fallback();
+              }
+            } else {
+              fallback();
+            }
+          });
+        });
+
+        // Theme toggle: override the OS preference and persist the choice.
+        var root = document.documentElement;
+        var toggle = document.getElementById("theme-toggle");
+        if (toggle) {
+          var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+          function activeTheme() {
+            return root.getAttribute("data-theme") || (mq && mq.matches ? "dark" : "light");
+          }
+          function renderToggle() {
+            var dark = activeTheme() === "dark";
+            toggle.textContent = dark ? "Switch to light theme" : "Switch to dark theme";
+            toggle.setAttribute("aria-pressed", String(dark));
+          }
+          toggle.addEventListener("click", function () {
+            var next = activeTheme() === "dark" ? "light" : "dark";
+            root.setAttribute("data-theme", next);
+            try { localStorage.setItem("theme", next); } catch (e) {}
+            renderToggle();
+          });
+          if (mq) {
+            if (mq.addEventListener) mq.addEventListener("change", renderToggle);
+            else if (mq.addListener) mq.addListener(renderToggle);
+          }
+          renderToggle();
+        }
+      })();
+    </script>
+  </body>
+</html>

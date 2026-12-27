@@ -1,0 +1,1984 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rust's tracing Crate — Tutorial</title>
+    <script>
+      try {
+        var t = localStorage.getItem("theme");
+        if (t === "light" || t === "dark") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch (e) {}
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fdf6e3;
+        --bg-alt: #eee8d5;
+        --card: #f6efdc;
+        --code-bg: #eee8d5;
+        --fg: #586e75;
+        --fg-strong: #073642;
+        --muted: #657b83;
+        --border: #d8d0ba;
+        --accent: #268bd2;
+        --accent-soft: rgba(38, 139, 210, 0.12);
+        --mark-bg: rgba(181, 137, 0, 0.28);
+        --diagram-bg: #f7f1de;
+        --callout-bg: #f4edda;
+        --shadow: 0 1px 2px rgba(7, 54, 66, 0.08);
+        --syn-comment: #7a8b8a;
+        --syn-keyword: #859900;
+        --syn-string: #0e7c74;
+        --syn-number: #cb4b16;
+        --syn-function: #1c6dd0;
+        --syn-macro: #d33682;
+        --syn-attr: #6c71c4;
+        --syn-var: #9a7400;
+        --syn-punct: #7a8b8a;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #002b36;
+        --bg-alt: #073642;
+        --card: #062f3a;
+        --code-bg: #073642;
+        --fg: #93a1a1;
+        --fg-strong: #eee8d5;
+        --muted: #839496;
+        --border: #0f4a59;
+        --accent: #4fb3e8;
+        --accent-soft: rgba(79, 179, 232, 0.14);
+        --mark-bg: rgba(181, 137, 0, 0.42);
+        --diagram-bg: #073642;
+        --callout-bg: #073642;
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --syn-comment: #6c8b91;
+        --syn-keyword: #9fb52b;
+        --syn-string: #2aa198;
+        --syn-number: #e07b4f;
+        --syn-function: #4fb3e8;
+        --syn-macro: #e06da0;
+        --syn-attr: #9a8fe0;
+        --syn-var: #d4a72c;
+        --syn-punct: #839496;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #002b36;
+          --bg-alt: #073642;
+          --card: #062f3a;
+          --code-bg: #073642;
+          --fg: #93a1a1;
+          --fg-strong: #eee8d5;
+          --muted: #839496;
+          --border: #0f4a59;
+          --accent: #4fb3e8;
+          --accent-soft: rgba(79, 179, 232, 0.14);
+          --mark-bg: rgba(181, 137, 0, 0.42);
+          --diagram-bg: #073642;
+          --callout-bg: #073642;
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+          --syn-comment: #6c8b91;
+          --syn-keyword: #9fb52b;
+          --syn-string: #2aa198;
+          --syn-number: #e07b4f;
+          --syn-function: #4fb3e8;
+          --syn-macro: #e06da0;
+          --syn-attr: #9a8fe0;
+          --syn-var: #d4a72c;
+          --syn-punct: #839496;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+          sans-serif;
+        font-size: 16px;
+        line-height: 1.65;
+        transition: background 0.2s ease, color 0.2s ease;
+      }
+
+      .wrap {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        gap: 36px;
+        align-items: start;
+        max-width: 1220px;
+        margin: 0 auto;
+        padding: 32px 24px 80px;
+      }
+
+      .sidebar {
+        position: sticky;
+        top: 24px;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+        align-self: start;
+        background: var(--bg-alt);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px 14px;
+        font-size: 0.9rem;
+        box-shadow: var(--shadow);
+      }
+
+      #theme-toggle {
+        width: 100%;
+        background: var(--bg);
+        color: var(--fg-strong);
+        border: 1px solid var(--border);
+        border-radius: 7px;
+        padding: 7px 10px;
+        font: inherit;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        margin-bottom: 14px;
+      }
+
+      #theme-toggle:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      #theme-toggle:focus-visible,
+      .sidebar a:focus-visible,
+      .copy-btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .toc-title {
+        margin: 0 0 6px;
+        padding: 0 8px;
+        font-size: 0.72rem;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: var(--muted);
+        font-weight: 700;
+      }
+
+      .sidebar nav ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .sidebar nav li {
+        margin: 2px 0;
+      }
+
+      .sidebar nav a {
+        display: block;
+        padding: 5px 8px;
+        border-radius: 6px;
+        color: var(--fg);
+        text-decoration: none;
+        line-height: 1.35;
+      }
+
+      .sidebar nav a:hover {
+        background: var(--accent-soft);
+        color: var(--fg-strong);
+      }
+
+      main {
+        min-width: 0;
+        max-width: 900px;
+      }
+
+      header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 18px;
+        margin-bottom: 28px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        color: var(--fg-strong);
+        line-height: 1.25;
+      }
+
+      h1 {
+        font-size: 2rem;
+        margin: 0 0 8px;
+      }
+
+      header p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1.05rem;
+      }
+
+      h2 {
+        font-size: 1.4rem;
+        margin: 2.3rem 0 0.7rem;
+        padding-bottom: 0.3rem;
+        border-bottom: 1px solid var(--border);
+        scroll-margin-top: 24px;
+      }
+
+      h3 {
+        font-size: 1.05rem;
+        margin: 1.5rem 0 0.4rem;
+      }
+
+      p {
+        margin: 0.7rem 0;
+      }
+
+      a {
+        color: var(--accent);
+      }
+
+      ul,
+      ol {
+        margin: 0.6rem 0;
+        padding-left: 1.4rem;
+      }
+
+      li {
+        margin: 0.35rem 0;
+      }
+
+      code {
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 0.88em;
+        background: var(--bg-alt);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 0.08em 0.34em;
+      }
+
+      pre {
+        margin: 1rem 0;
+        padding: 14px 16px;
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow-x: auto;
+        line-height: 1.5;
+        font-size: 0.86rem;
+        tab-size: 4;
+      }
+
+      pre code {
+        display: block;
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        font-size: inherit;
+        color: var(--fg-strong);
+        white-space: pre;
+      }
+
+      .code-block {
+        position: relative;
+        margin: 1rem 0;
+      }
+
+      .code-block pre {
+        margin: 0;
+        padding-top: 2.7rem;
+      }
+
+      .copy-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 2;
+        background: var(--bg);
+        color: var(--fg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 3px 10px;
+        font: inherit;
+        font-size: 0.76rem;
+        font-weight: 600;
+        cursor: pointer;
+        opacity: 0.9;
+      }
+
+      .copy-btn:hover {
+        color: var(--accent);
+        border-color: var(--accent);
+        opacity: 1;
+      }
+
+      figure {
+        margin: 1.3rem 0;
+      }
+
+      .snippet {
+        margin: 1rem 0;
+      }
+
+      .snippet-label {
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+
+      .snippet .code-block {
+        margin-top: 0;
+      }
+
+      code mark {
+        background: var(--mark-bg);
+        color: inherit;
+        border-radius: 2px;
+        padding: 0 1px;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+      }
+
+      .why {
+        background: var(--callout-bg);
+        border-left: 3px solid var(--accent);
+        border-radius: 0 7px 7px 0;
+        padding: 9px 14px;
+        margin: 0.8rem 0 1rem;
+      }
+
+      .callout {
+        background: var(--callout-bg);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+        border-radius: 7px;
+        padding: 12px 15px;
+        margin: 1.2rem 0;
+      }
+
+      .callout p:first-child,
+      .callout > h3:first-child {
+        margin-top: 0;
+      }
+
+      .callout p:last-child,
+      .callout ul:last-child {
+        margin-bottom: 0;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1.1rem 0;
+        font-size: 0.92rem;
+      }
+
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        background: var(--bg-alt);
+        color: var(--fg-strong);
+        font-weight: 650;
+      }
+
+      .event-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin: 1rem 0;
+      }
+
+      .event-grid .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px 14px;
+      }
+
+      .event-grid .card h3 {
+        margin: 0 0 4px;
+        font-size: 0.95rem;
+      }
+
+      .event-grid .card p {
+        margin: 0;
+        font-size: 0.9rem;
+      }
+
+      .diagram svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: var(--diagram-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+      }
+
+      .diagram text {
+        fill: var(--fg);
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 12.5px;
+      }
+
+      .diagram .title {
+        fill: var(--fg-strong);
+        font-weight: 700;
+      }
+
+      .diagram .muted {
+        fill: var(--muted);
+        font-size: 11.5px;
+      }
+
+      .diagram .warn-text {
+        fill: var(--syn-number);
+      }
+
+      .diagram .box {
+        fill: var(--bg);
+        stroke: var(--accent);
+        stroke-width: 1.5;
+      }
+
+      .diagram .box-accent {
+        fill: var(--accent-soft);
+        stroke: var(--accent);
+        stroke-width: 1.5;
+      }
+
+      .diagram .box-alt {
+        fill: var(--bg-alt);
+        stroke: var(--border);
+        stroke-width: 1.5;
+      }
+
+      .diagram .arrow {
+        stroke: var(--accent);
+        stroke-width: 1.6;
+        fill: none;
+      }
+
+      .diagram .arrow-muted {
+        stroke: var(--muted);
+        stroke-width: 1.4;
+        fill: none;
+      }
+
+      .diagram .arrowhead {
+        fill: var(--accent);
+      }
+
+      .diagram .arrowhead-muted {
+        fill: var(--muted);
+      }
+
+      figcaption {
+        font-size: 0.87rem;
+        color: var(--muted);
+        margin-top: 6px;
+      }
+
+      .token.comment,
+      .token.prolog,
+      .token.doctype,
+      .token.cdata {
+        color: var(--syn-comment);
+        font-style: italic;
+      }
+
+      .token.punctuation,
+      .token.operator {
+        color: var(--syn-punct);
+        background: transparent;
+      }
+
+      .token.keyword,
+      .token.atrule {
+        color: var(--syn-keyword);
+      }
+
+      .token.string,
+      .token.char,
+      .token.regex,
+      .token.attr-value,
+      .token.inserted {
+        color: var(--syn-string);
+      }
+
+      .token.number,
+      .token.boolean,
+      .token.null,
+      .token.constant,
+      .token.symbol {
+        color: var(--syn-number);
+      }
+
+      .token.function,
+      .token.class-name,
+      .token.builtin {
+        color: var(--syn-function);
+      }
+
+      .token.macro,
+      .token.directive {
+        color: var(--syn-macro);
+      }
+
+      .token.attribute,
+      .token.attr-name,
+      .token.annotation {
+        color: var(--syn-attr);
+      }
+
+      .token.variable,
+      .token.property {
+        color: var(--syn-var);
+      }
+
+      .token.important,
+      .token.bold {
+        font-weight: 650;
+      }
+
+      .token.italic {
+        font-style: italic;
+      }
+
+      .token.deleted {
+        color: var(--syn-number);
+      }
+
+      @media (max-width: 820px) {
+        .wrap {
+          display: block;
+          padding: 20px 16px 60px;
+        }
+
+        .sidebar {
+          position: static;
+          max-height: none;
+          margin-bottom: 24px;
+        }
+
+        .sidebar nav ul {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 2px 8px;
+        }
+
+        .sidebar nav a {
+          padding: 4px 7px;
+        }
+
+        main {
+          max-width: none;
+        }
+
+        .event-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media print {
+        :root,
+        :root[data-theme="dark"],
+        :root:not([data-theme="light"]) {
+          color-scheme: light;
+          --bg: #ffffff;
+          --bg-alt: #f3f3f3;
+          --card: #ffffff;
+          --code-bg: #f6f6f6;
+          --fg: #000000;
+          --fg-strong: #000000;
+          --muted: #333333;
+          --border: #999999;
+          --accent: #000000;
+          --accent-soft: #f0f0f0;
+          --mark-bg: #ffe8a3;
+          --diagram-bg: #ffffff;
+          --callout-bg: #ffffff;
+          --shadow: none;
+          --syn-comment: #555555;
+          --syn-keyword: #000000;
+          --syn-string: #1a4d47;
+          --syn-number: #6b2f0e;
+          --syn-function: #123f73;
+          --syn-macro: #6a1a40;
+          --syn-attr: #372e70;
+          --syn-var: #594300;
+          --syn-punct: #444444;
+        }
+
+        body {
+          background: #ffffff;
+          color: #000000;
+        }
+
+        .wrap {
+          display: block;
+          max-width: none;
+          padding: 0;
+        }
+
+        .sidebar,
+        .copy-btn,
+        #theme-toggle {
+          display: none !important;
+        }
+
+        main {
+          max-width: none;
+        }
+
+        a {
+          color: #000000;
+          text-decoration: underline;
+        }
+
+        pre {
+          white-space: pre-wrap;
+          word-break: break-word;
+          border: 1px solid #999999;
+        }
+
+        .code-block pre {
+          padding-top: 12px;
+        }
+
+        figure,
+        table,
+        pre,
+        .code-block,
+        .callout,
+        .why,
+        .event-grid .card,
+        .diagram {
+          break-inside: avoid;
+        }
+
+        h1,
+        h2,
+        h3,
+        h4 {
+          break-after: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <aside class="sidebar">
+        <button id="theme-toggle" type="button" aria-label="Toggle color theme">
+          Toggle theme
+        </button>
+        <nav aria-label="Table of contents">
+          <p class="toc-title">Contents</p>
+          <ul>
+            <li><a href="#how-to-use">How to Use</a></li>
+            <li><a href="#what-you-learn">What You'll Learn</a></li>
+            <li><a href="#example">The Example</a></li>
+            <li><a href="#events">1. Events: structured diagnostics</a></li>
+            <li><a href="#subscribers">2. Subscribers &amp; layers</a></li>
+            <li><a href="#spans">3. Spans: timed context</a></li>
+            <li><a href="#hierarchy">4. Span hierarchy &amp; context</a></li>
+            <li><a href="#instrument">5. Instrumenting &amp; async</a></li>
+            <li><a href="#filtering">6. Filtering what is seen</a></li>
+            <li><a href="#pitfalls">Common Pitfalls</a></li>
+            <li><a href="#takeaways">Key Takeaways</a></li>
+          </ul>
+        </nav>
+      </aside>
+
+      <main>
+        <header>
+          <h1>Rust's <code>tracing</code> Crate</h1>
+          <p>
+            Understand how structured events, spans, subscribers, and layers make a Rust program
+            observable — through one small, runnable program.
+          </p>
+        </header>
+
+        <section id="how-to-use">
+          <h2>How to Use</h2>
+          <p>
+            Create a Cargo project and add the three dependencies. The example needs
+            <code>tracing</code> for instrumentation, <code>tracing-subscriber</code> for the
+            collector and formatters, and a minimal Tokio runtime for the two concurrent futures.
+          </p>
+
+          <pre><code class="language-bash">cargo new tracing_demo
+cd tracing_demo
+cargo add tracing@0.1.45
+cargo add tracing-subscriber@0.3.24 --features json
+cargo add tokio@1.55.0 --features macros,rt,time</code></pre>
+
+          <p>
+            Replace the contents of <code>src/main.rs</code> with the full program in
+            <a href="#example">The Example</a> below, then run it. The human-readable layer writes
+            to stdout and the JSON layer writes to stderr, so you can keep them separate:
+          </p>
+
+          <pre><code class="language-bash">cargo run --quiet &gt; human.txt 2&gt; events.jsonl</code></pre>
+
+          <p>Or simply run <code>cargo run --quiet</code> and watch both streams in the terminal.</p>
+
+          <h3>Expected output</h3>
+          <p>
+            The human layer is filtered at TRACE, so it accepts every level: stdout has two TRACE
+            lines
+            (<code>fetch_user received arguments</code>) and two DEBUG lines
+            (<code>looking up user</code>) that the JSON layer (INFO and above) does not receive.
+            The ERROR event at the end passes both filters and appears in both outputs. Timestamps
+            vary between runs; the event order below is deterministic because the two simulated
+            lookups sleep for 10&nbsp;ms and 20&nbsp;ms.
+          </p>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">stdout — human layer, LevelFilter::TRACE</figcaption>
+            <pre><code class="language-none">2026-12-22T11:25:31.245516Z  INFO tracing_demo: server starting service="demo"
+2026-12-22T11:25:31.245612Z TRACE handle_request{user="alice"}:fetch_user{user="alice" role="reader"}: tracing_demo: fetch_user received arguments tag=demo
+2026-12-22T11:25:31.245627Z DEBUG handle_request{user="alice"}:fetch_user{user="alice" role="reader"}: tracing_demo: looking up user tag_len=4
+2026-12-22T11:25:31.245666Z TRACE handle_request{user="bob"}:fetch_user{user="bob" role="reader"}: tracing_demo: fetch_user received arguments tag=demo
+2026-12-22T11:25:31.245676Z DEBUG handle_request{user="bob"}:fetch_user{user="bob" role="reader"}: tracing_demo: looking up user tag_len=4
+2026-12-22T11:25:31.256569Z  INFO handle_request{user="alice"}:fetch_user{user="alice" role="reader"}: tracing_demo: user found user_id=42
+2026-12-22T11:25:31.256742Z  INFO handle_request{user="alice"}:audit{action="lookup"}: tracing_demo: audit written
+2026-12-22T11:25:31.266713Z  WARN handle_request{user="bob"}:fetch_user{user="bob" role="reader"}: tracing_demo: user not found requested="bob" reason="missing"
+2026-12-22T11:25:31.267067Z  INFO handle_request{user="bob"}:audit{action="lookup"}: tracing_demo: audit written
+2026-12-22T11:25:31.267250Z  INFO tracing_demo: requests done alice=true bob=false
+2026-12-22T11:25:31.267477Z ERROR tracing_demo: one or more requests failed alice=true bob=false</code></pre>
+          </figure>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">stderr — JSON layer, LevelFilter::INFO</figcaption>
+            <pre><code class="language-json">{"timestamp":"2026-12-22T11:25:31.245539Z","level":"INFO","fields":{"message":"server starting","service":"demo"},"target":"tracing_demo"}
+{"timestamp":"2026-12-22T11:25:31.256616Z","level":"INFO","fields":{"message":"user found","user_id":42},"target":"tracing_demo","span":{"role":"reader","user":"alice","name":"fetch_user"},"spans":[{"user":"alice","name":"handle_request"},{"role":"reader","user":"alice","name":"fetch_user"}]}
+{"timestamp":"2026-12-22T11:25:31.256760Z","level":"INFO","fields":{"message":"audit written"},"target":"tracing_demo","span":{"action":"lookup","name":"audit"},"spans":[{"user":"alice","name":"handle_request"},{"action":"lookup","name":"audit"}]}
+{"timestamp":"2026-12-22T11:25:31.266805Z","level":"WARN","fields":{"message":"user not found","requested":"bob","reason":"missing"},"target":"tracing_demo","span":{"role":"reader","user":"bob","name":"fetch_user"},"spans":[{"user":"bob","name":"handle_request"},{"role":"reader","user":"bob","name":"fetch_user"}]}
+{"timestamp":"2026-12-22T11:25:31.267108Z","level":"INFO","fields":{"message":"audit written"},"target":"tracing_demo","span":{"action":"lookup","name":"audit"},"spans":[{"user":"bob","name":"handle_request"},{"action":"lookup","name":"audit"}]}
+{"timestamp":"2026-12-22T11:25:31.267272Z","level":"INFO","fields":{"message":"requests done","alice":true,"bob":false},"target":"tracing_demo"}
+{"timestamp":"2026-12-22T11:25:31.267509Z","level":"ERROR","fields":{"message":"one or more requests failed","alice":true,"bob":false},"target":"tracing_demo"}</code></pre>
+          </figure>
+
+          <p>
+            <strong>What to observe:</strong> events are not bare strings — they carry levels,
+            typed fields, and the span chain they happened inside. The TRACE and DEBUG events are
+            dropped from the JSON file entirely, while the same INFO, WARN, and ERROR events
+            appear in both formats from the same emitting code.
+          </p>
+        </section>
+
+        <section id="what-you-learn">
+          <h2>What You'll Learn</h2>
+          <ul>
+            <li>
+              Why an event with typed key–value fields is more useful than a formatted log string,
+              and what levels and targets mean.
+            </li>
+            <li>
+              Why <code>tracing</code> is silent until a subscriber collects it, and how layers let
+              one event stream feed several outputs.
+            </li>
+            <li>
+              What a span is: a named, timed piece of context whose fields events inherit while
+              it is entered.
+            </li>
+            <li>
+              How nested spans form parent–child chains that turn flat log lines into a tree of
+              work for each request.
+            </li>
+            <li>
+              Why async code must attach spans to futures instead of holding an enter guard across
+              an <code>.await</code>, and how <code>#[instrument]</code> does that for you.
+            </li>
+            <li>
+              How filters, including per-layer filters, decide which events and spans each output
+              actually sees.
+            </li>
+          </ul>
+        </section>
+
+        <section id="example">
+          <h2>The Example</h2>
+          <p>
+            This program handles two simulated user lookups concurrently. It emits structured
+            events at TRACE, DEBUG, INFO, WARN, and ERROR levels, creates spans with
+            <code>#[instrument]</code> and with a manual <code>span!</code>, and feeds the same
+            trace data to a human-readable layer on stdout and a JSON layer on stderr. When a
+            request fails, <code>main</code> logs an ERROR event at the boundary where the overall
+            outcome is known.
+          </p>
+
+          <pre><code class="language-rust">use std::io;
+use std::time::Duration;
+
+use tracing::{debug, error, info, span, trace, warn, Level};
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{fmt, Layer};
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
+    // Tracing emits nothing until a Subscriber collects it. Here two layers
+    // share one registry: human-readable on stdout, JSON on stderr.
+    let human = fmt::layer()
+        .with_writer(io::stdout)
+        .with_ansi(false)
+        .with_filter(LevelFilter::TRACE);
+    let json = fmt::layer()
+        .with_writer(io::stderr)
+        .json()
+        .with_current_span(true)
+        .with_span_list(true)
+        .with_filter(LevelFilter::INFO);
+
+    tracing_subscriber::registry()
+        .with(human)
+        .with(json)
+        .init();
+
+    // A structured event: level, message, and typed key-value fields.
+    info!(service = "demo", "server starting");
+
+    // Both futures run concurrently; each carries its own span across awaits.
+    let (alice, bob) = tokio::join!(handle_request("alice"), handle_request("bob"));
+    info!(alice, bob, "requests done");
+
+    // ERROR marks an operation that failed; log it where the outcome is known.
+    if !(alice && bob) {
+        error!(alice, bob, "one or more requests failed");
+    }
+}
+
+// `#[instrument]` wraps this async fn in a span named `handle_request`.
+// Each call gets its own span, with `user` recorded as a structured field.
+#[tracing::instrument]
+async fn handle_request(user: &amp;str) -&gt; bool {
+    let found = fetch_user(user, "demo".to_string()).await.is_some();
+    audit("lookup");
+    found
+}
+
+// Arguments become span fields; `skip` keeps `tag` out; `fields` adds one.
+// The returned future is instrumented, so the span is entered on every poll.
+#[tracing::instrument(skip(tag), fields(role = "reader"))]
+async fn fetch_user(user: &amp;str, tag: String) -&gt; Option&lt;u64&gt; {
+    // TRACE is the finest level: detailed internals, off unless needed.
+    trace!(tag = %tag, "fetch_user received arguments");
+    debug!(tag_len = tag.len(), "looking up user");
+
+    // An await point suspends the future and leaves the span.
+    let delay = if user == "bob" { 20 } else { 10 };
+    tokio::time::sleep(Duration::from_millis(delay)).await;
+
+    if user == "bob" {
+        // Events carry their own fields and still hold their span context.
+        warn!(requested = user, reason = "missing", "user not found");
+        None
+    } else {
+        info!(user_id = 42, "user found");
+        Some(42)
+    }
+}
+
+fn audit(action: &amp;str) {
+    // Manual span: fields are key-value data, not text glued into a message.
+    // `in_scope` enters the span for the closure and exits when it returns.
+    let audit_span = span!(Level::INFO, "audit", action);
+    audit_span.in_scope(|| {
+        info!("audit written");
+    });
+}</code></pre>
+        </section>
+
+        <section id="events">
+          <h2>1. Events: structured diagnostics</h2>
+          <p class="why">
+            <strong>Why it matters:</strong> a traditional log line is one opaque string. A
+            <code>tracing</code> event keeps its data as named, typed fields, so a program or a
+            log pipeline can filter, group, and query it without parsing prose.
+          </p>
+
+          <p>
+            If you have not used a logging library before, the core idea is small: while a program
+            runs, it emits <em>events</em> — records that something happened at this instant. Each
+            event has a <strong>level</strong> describing urgency. The conventional ladder, from
+            most verbose to most severe, is
+            <code>TRACE</code> → <code>DEBUG</code> → <code>INFO</code> → <code>WARN</code> →
+            <code>ERROR</code>. In practice, <code>TRACE</code> holds the most detailed
+            step-by-step internals, <code>DEBUG</code> holds developer-facing diagnostics,
+            <code>INFO</code> records normal milestones worth keeping in production,
+            <code>WARN</code> flags unexpected but recoverable conditions, and <code>ERROR</code>
+            marks operations that failed. A threshold like <code>INFO</code> keeps
+            <code>INFO</code> and everything more severe, and drops <code>DEBUG</code> and
+            <code>TRACE</code>.
+          </p>
+
+          <p>
+            <code>tracing</code> adds two ideas on top of plain logging. First, an event's data is
+            stored as separate key–value fields rather than interpolated into one string. Second,
+            events can happen inside a <em>span</em> (next sections), which gives every event
+            automatic context without threading parameters through every function call.
+          </p>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">main.rs:30-31</figcaption>
+            <pre><code class="language-rust">    // A structured event: level, message, and typed key-value fields.
+    <mark>info!(service = "demo", "server starting");</mark></code></pre>
+          </figure>
+
+          <p>The anatomy of that single event:</p>
+
+          <div class="event-grid">
+            <div class="card">
+              <h3>Level — <code>INFO</code></h3>
+              <p>
+                Chosen by the macro name (<code>trace!</code>, <code>debug!</code>,
+                <code>info!</code>, <code>warn!</code>, <code>error!</code>). Filters compare
+                this against their threshold.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Target — <code>tracing_demo</code></h3>
+              <p>
+                A string identifying where the event came from; it defaults to the crate/module
+                path and can be filtered on. It appears between the span prefix and the message.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Message — <code>server starting</code></h3>
+              <p>
+                The free-form text passed as the format string. It is stored as a field named
+                <code>message</code> — just another key–value pair in the JSON output.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Fields — <code>service = "demo"</code></h3>
+              <p>
+                Typed key–value data attached to the event. Numbers stay numbers, booleans stay
+                booleans, strings stay strings.
+              </p>
+            </div>
+          </div>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">main.rs:64-71</figcaption>
+            <pre><code class="language-rust">    if user == "bob" {
+        // Events carry their own fields and still hold their span context.
+        <mark>warn!(requested = user, reason = "missing", "user not found");</mark>
+        None
+    } else {
+        <mark>info!(user_id = 42, "user found");</mark>
+        Some(42)
+    }</code></pre>
+          </figure>
+
+          <ul>
+            <li>
+              Field assignments come first; an optional trailing format string (and arguments)
+              becomes the <code>message</code> field. When there are no fields, the message is
+              the only argument, as in <code>info!("audit written")</code>. The field
+              <code>tag_len = tag.len()</code> is evaluated when the event fires, giving
+              <code>tag_len=4</code> in the output.
+            </li>
+            <li>
+              In JSON, <code>user_id</code> is the number <code>42</code>, not the string
+              <code>"42"</code>, and <code>"user not found"</code> is simply the
+              <code>message</code> field alongside <code>requested</code> and
+              <code>reason</code>. Writing <code>info!("user_id={}", 42)</code> instead would
+              bury the number inside one unstructured string.
+            </li>
+            <li>
+              <code>trace!</code> works the same way at the finest level. At the top of
+              <code>fetch_user</code> the example emits
+              <code>trace!(tag = %tag, "fetch_user received arguments")</code>; only a layer
+              whose filter allows TRACE sees that line.
+            </li>
+            <li>
+              <code>error!</code> marks a failed operation. In <code>main</code>, after both
+              requests finish, the example checks the results and emits
+              <code>error!(alice, bob, "one or more requests failed")</code> — logging the
+              failure once at the boundary that knows the overall outcome, while the lower-level
+              <code>warn!</code> explained the recoverable cause inside the span.
+            </li>
+            <li>
+              The event macros only build the diagnostic record; they never decide where it goes
+              or which format it takes. That is the subscriber's job.
+            </li>
+          </ul>
+
+          <div class="callout">
+            <h3>Field shorthand: bare identifiers</h3>
+            <p>
+              A bare identifier in the field list is shorthand, like a struct initializer: the
+              identifier becomes the field name and its variable supplies the value.
+            </p>
+            <figure class="snippet">
+              <figcaption class="snippet-label">equivalent forms</figcaption>
+              <pre><code class="language-rust">let alice = true;
+let bob = false;
+info!(alice, bob, "requests done");
+// is the same as:
+info!(alice = alice, bob = bob, "requests done");</code></pre>
+            </figure>
+            <ul>
+              <li>
+                The value is evaluated when the event fires, and its type is preserved:
+                <code>alice</code> and <code>bob</code> are <code>bool</code>, so the output
+                shows <code>alice=true bob=false</code> (and JSON booleans, not strings).
+              </li>
+              <li>
+                The same shorthand works in span macros
+                (<code>span!(Level::INFO, "audit", action)</code>), and
+                <code>#[instrument]</code> records function arguments as fields automatically.
+              </li>
+              <li>
+                Sigils such as <code>%alice</code> and <code>?alice</code> also work with the
+                shorthand (see the next box).
+              </li>
+              <li>
+                In <code>info!(alice, bob, "requests done")</code> and
+                <code>error!(alice, bob, "one or more requests failed")</code>, the trailing
+                string literal becomes the event's <code>message</code> field.
+              </li>
+            </ul>
+          </div>
+
+          <div class="callout">
+            <h3>The <code>%</code> and <code>?</code> sigils</h3>
+            <p>
+              Prefixing a value with <code>%</code> records it using its
+              <code>fmt::Display</code> implementation; prefixing with <code>?</code> uses
+              <code>fmt::Debug</code>. These sigils are syntax provided by the
+              <code>tracing</code> macros, not Rust operators, and expand to
+              <code>tracing::field::display(...)</code> and
+              <code>tracing::field::debug(...)</code>.
+            </p>
+            <figure class="snippet">
+              <figcaption class="snippet-label">equivalent forms</figcaption>
+              <pre><code class="language-rust">let tag = "demo";
+trace!(tag = %tag, "fetch_user received arguments");
+// is the same as:
+trace!(tag = tracing::field::display(&amp;tag), "fetch_user received arguments");</code></pre>
+            </figure>
+            <ul>
+              <li>
+                <code>tag = tag</code> records the value's native type through
+                <code>tracing::Value</code>, while <code>%tag</code> records the formatted
+                Display text. For a string, the human formatter shows <code>tag="demo"</code>
+                for the native value and <code>tag=demo</code> for <code>%tag</code>, matching
+                the TRACE line in the example.
+              </li>
+              <li>
+                Use <code>%</code> for types that implement <code>Display</code> but not
+                <code>tracing::Value</code>, or when you want custom formatting; use
+                <code>?</code> for structs, collections, and errors via <code>Debug</code>.
+              </li>
+              <li>
+                Both sigils work with explicit assignments (<code>tag = %tag</code>) and
+                shorthand (<code>%tag</code>); the field name is <code>tag</code> either way.
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section id="subscribers">
+          <h2>2. Subscribers &amp; layers</h2>
+          <p class="why">
+            <strong>Why it matters:</strong> the <code>tracing</code> macros do not print
+            anything by themselves. A <em>subscriber</em> must collect the span and event records,
+            and layers let one program send the same records to several destinations in different
+            formats.
+          </p>
+
+          <p>
+            <code>tracing</code> acts as a facade: library code emits spans and events without
+            knowing how they will be consumed. A <code>Subscriber</code> (from the companion crate
+            <code>tracing-subscriber</code>) is the collector installed for the whole process. If
+            no subscriber is installed, the records are simply dropped and you see no output. The
+            simplest setup is <code>tracing_subscriber::fmt::init()</code>, but composing a
+            registry with explicit layers gives you control over each output.
+          </p>
+
+          <div class="callout">
+            <h3>Why two crates?</h3>
+            <p>
+              The split is a design choice: <code>tracing</code> is the facade that libraries use
+              to emit spans and events, while <code>tracing-subscriber</code> is one concrete
+              collector that applications install. A library depending only on
+              <code>tracing</code> stays lightweight and does not force a formatter, registry,
+              or I/O stack on its users; the binary decides how to collect, filter, and export.
+            </p>
+            <ul>
+              <li>
+                Libraries depend on <code>tracing</code>; binaries depend on
+                <code>tracing-subscriber</code> (or another subscriber such as an OpenTelemetry
+                exporter) and install it early in <code>main</code>.
+              </li>
+              <li>
+                Binaries still use <code>tracing</code> macros to emit too, and libraries may
+                use <code>tracing-subscriber</code> in tests or behind optional features, but
+                the common pattern is: libraries emit, the application collects.
+              </li>
+              <li>
+                Swapping collectors is a binary-level change; instrumentation code does not
+                change, and subscriber implementations can evolve independently of the emission
+                API.
+              </li>
+            </ul>
+          </div>
+
+          <figure class="diagram">
+            <svg
+              viewBox="0 0 740 250"
+              role="img"
+              aria-labelledby="layers-title layers-desc"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <title id="layers-title">Event stream fanning out to two layers</title>
+              <desc id="layers-desc">
+                One subscriber registry receives events and spans, then sends them to a human
+                formatting layer writing stdout at TRACE and a JSON formatting layer writing
+                stderr at INFO.
+              </desc>
+              <defs>
+                <marker
+                  id="arrow-layers"
+                  markerWidth="9"
+                  markerHeight="9"
+                  refX="8"
+                  refY="4.5"
+                  orient="auto"
+                >
+                  <path class="arrowhead" d="M0,0 L9,4.5 L0,9 z" />
+                </marker>
+              </defs>
+              <rect class="box" x="16" y="86" width="170" height="78" rx="8" />
+              <text class="title" x="101" y="116" text-anchor="middle">Events &amp; spans</text>
+              <text class="muted" x="101" y="136" text-anchor="middle">emitting code</text>
+
+              <path
+                class="arrow"
+                d="M186 125 H252"
+                marker-end="url(#arrow-layers)"
+              />
+
+              <rect class="box-accent" x="256" y="86" width="170" height="78" rx="8" />
+              <text class="title" x="341" y="116" text-anchor="middle">Subscriber</text>
+              <text class="muted" x="341" y="136" text-anchor="middle">registry (fan-out)</text>
+
+              <path
+                class="arrow"
+                d="M426 125 C454 125 454 66 482 66"
+                marker-end="url(#arrow-layers)"
+              />
+              <path
+                class="arrow"
+                d="M426 125 C454 125 454 184 482 184"
+                marker-end="url(#arrow-layers)"
+              />
+
+              <rect class="box" x="486" y="28" width="238" height="76" rx="8" />
+              <text class="title" x="605" y="57" text-anchor="middle">fmt layer: human</text>
+              <text class="muted" x="605" y="78" text-anchor="middle">
+                stdout · LevelFilter::TRACE
+              </text>
+
+              <rect class="box" x="486" y="146" width="238" height="76" rx="8" />
+              <text class="title" x="605" y="175" text-anchor="middle">fmt layer: JSON</text>
+              <text class="muted" x="605" y="196" text-anchor="middle">
+                stderr · LevelFilter::INFO
+              </text>
+            </svg>
+            <figcaption>
+              One stream of records fans out to both layers. Each layer independently formats,
+              filters, and writes what it receives.
+            </figcaption>
+          </figure>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">main.rs:14-28</figcaption>
+            <pre><code class="language-rust">    let human = fmt::layer()
+        .with_writer(io::stdout)
+        .with_ansi(false)
+        .with_filter(LevelFilter::TRACE);
+    let json = fmt::layer()
+        .with_writer(io::stderr)
+        .json()
+        .with_current_span(true)
+        .with_span_list(true)
+        .with_filter(LevelFilter::INFO);
+
+    <mark>tracing_subscriber::registry()
+        .with(human)
+        .with(json)
+        .init();</mark></code></pre>
+          </figure>
+
+          <ul>
+            <li>
+              <code>registry()</code> is a base subscriber that stores span data but produces no
+              output on its own; <code>.with(layer)</code> attaches a layer that observes every
+              span and event passing through. <code>.init()</code> installs the result as the
+              process-wide default, so it must run before emitting starts and only once (calling
+              it twice panics).
+            </li>
+            <li>
+              The <code>human</code> layer and the <code>json</code> layer are two independent
+              views of the same data: <code>with_writer</code> chooses the destination,
+              <code>.json()</code> switches the formatter, and <code>with_filter</code> controls
+              which records reach that layer.
+            </li>
+            <li>
+              <code>with_current_span(true)</code> and <code>with_span_list(true)</code> control
+              two JSON options that are already on by default: the first adds a <code>span</code>
+              object (the innermost span) to each event, and the second adds the full root-to-leaf
+              <code>spans</code> array. The human formatter instead prints the span chain inline
+              before the target.
+            </li>
+            <li>
+              The emitting functions import only <code>tracing</code>; they have no reference to
+              the formatter, writers, or filters. Libraries can ship instrumentation and binaries
+              can choose how to collect it.
+            </li>
+          </ul>
+
+          <div class="callout">
+            <h3>How the macro finds the subscriber</h3>
+            <p>
+              The data flow is hidden in the macro expansion: emitting code never passes a
+              subscriber to <code>info!</code> or <code>span!</code>. Instead,
+              <code>.init()</code> calls <code>dispatcher::set_global_default(...)</code> to
+              install the composed subscriber in a process-wide slot. Each macro then expands to
+              code that fetches that dispatcher, checks whether the call site is enabled, builds
+              the record, and invokes the subscriber.
+            </p>
+            <figure class="snippet">
+              <figcaption class="snippet-label">
+                what <code>info!(service = "demo", "server starting")</code> roughly expands to
+              </figcaption>
+              <pre><code class="language-rust">let meta = callsite_metadata();
+tracing::dispatcher::get_default(|dispatch| {
+    if dispatch.enabled(meta) {
+        dispatch.event(&Event { meta, fields, .. });
+    }
+});</code></pre>
+            </figure>
+            <ul>
+              <li>
+                <code>register_callsite</code> runs once per source location and caches whether
+                the call site is always, never, or sometimes enabled, so permanently disabled
+                events cost almost nothing.
+              </li>
+              <li>
+                <code>enabled</code> is checked for <em>sometimes</em> call sites before the
+                event is constructed, and <code>event_enabled</code> can reject the constructed
+                event just before it is processed.
+              </li>
+              <li>
+                Spans follow the same dispatcher path through <code>new_span</code>,
+                <code>enter</code>, and <code>exit</code> callbacks.
+              </li>
+              <li>
+                <code>.with(layer)</code> wraps the registry in nested subscribers, so each
+                callback reaches the inner subscriber and then the layer. The registry stores
+                span data and the layers read it to format and write output.
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section id="spans">
+          <h2>3. Spans: timed context</h2>
+          <p class="why">
+            <strong>Why it matters:</strong> an event is a point in time with no memory of what
+            caused it. A <em>span</em> is a named unit of work with a start, an end, and fields;
+            while it is entered, every event recorded inside it automatically carries its
+            identity and fields.
+          </p>
+
+          <p>
+            A span is created with <code>span!(level, name, fields...)</code>. It becomes the
+            <em>current span</em> only while it is <em>entered</em>: calling
+            <code>span.enter()</code> returns a guard that keeps it entered until the guard is
+            dropped, and <code>span.in_scope(|| ...)</code> enters it for the duration of a
+            closure and exits automatically when the closure returns. Exiting is not the same as
+            closing: a span is closed when all its handles are dropped, and it can be entered and
+            exited many times before that.
+          </p>
+
+          <figure class="diagram">
+            <svg
+              viewBox="0 0 740 200"
+              role="img"
+              aria-labelledby="span-title span-desc"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <title id="span-title">Span lifecycle</title>
+              <desc id="span-desc">
+                A span is created, then entered; events recorded while entered inherit its
+                context; the guard drop exits it, and the span closes when its last handle is
+                dropped.
+              </desc>
+              <defs>
+                <marker
+                  id="arrow-span"
+                  markerWidth="9"
+                  markerHeight="9"
+                  refX="8"
+                  refY="4.5"
+                  orient="auto"
+                >
+                  <path class="arrowhead" d="M0,0 L9,4.5 L0,9 z" />
+                </marker>
+              </defs>
+              <rect class="box" x="16" y="30" width="148" height="84" rx="8" />
+              <text class="title" x="90" y="54" text-anchor="middle">1. create</text>
+              <text x="90" y="76" text-anchor="middle">span!(...)</text>
+              <text class="muted" x="90" y="96" text-anchor="middle">fields captured</text>
+
+              <path class="arrow" d="M164 72 H186" marker-end="url(#arrow-span)" />
+
+              <rect class="box-accent" x="190" y="30" width="166" height="84" rx="8" />
+              <text class="title" x="273" y="54" text-anchor="middle">2. enter</text>
+              <text x="273" y="76" text-anchor="middle">in_scope / enter()</text>
+              <text class="muted" x="273" y="96" text-anchor="middle">becomes current</text>
+
+              <path class="arrow" d="M356 72 H378" marker-end="url(#arrow-span)" />
+
+              <rect class="box" x="382" y="30" width="166" height="84" rx="8" />
+              <text class="title" x="465" y="54" text-anchor="middle">3. events</text>
+              <text class="muted" x="465" y="76" text-anchor="middle">recorded inside</text>
+              <text class="muted" x="465" y="96" text-anchor="middle">inherit span fields</text>
+
+              <path class="arrow" d="M548 72 H570" marker-end="url(#arrow-span)" />
+
+              <rect class="box" x="574" y="30" width="150" height="84" rx="8" />
+              <text class="title" x="649" y="54" text-anchor="middle">4. exit, then close</text>
+              <text class="muted" x="649" y="76" text-anchor="middle">guard drop exits</text>
+              <text class="muted" x="649" y="96" text-anchor="middle">handle drop closes</text>
+
+              <path class="arrow-muted" d="M16 142 H724" />
+              <text class="muted" x="370" y="170" text-anchor="middle">
+                open: created → handle dropped (may be entered and exited many times)
+              </text>
+            </svg>
+            <figcaption>
+              A span's lifetime runs from creation until its last handle is dropped; being entered
+              is a temporary state managed by guards. Events are stamped with whichever span is
+              entered when they fire.
+            </figcaption>
+          </figure>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">main.rs:74-81</figcaption>
+            <pre><code class="language-rust">fn audit(action: &amp;str) {
+    // Manual span: fields are key-value data, not text glued into a message.
+    // `in_scope` enters the span for the closure and exits when it returns.
+    <mark>let audit_span = span!(Level::INFO, "audit", action);</mark>
+    <mark>audit_span.in_scope(|| {</mark>
+        info!("audit written");
+    });
+}</code></pre>
+          </figure>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">stdout — excerpt</figcaption>
+            <pre><code class="language-none"> INFO handle_request{user="alice"}:audit{action="lookup"}: tracing_demo: audit written</code></pre>
+          </figure>
+
+          <ul>
+            <li>
+              The span's field <code>action = "lookup"</code> is captured once, when the span is
+              created. Every event inside inherits it; the <code>info!("audit written")</code>
+              event itself supplies no fields and no user reference, yet the output identifies
+              the request, the audit span, and its action.
+            </li>
+            <li>
+              In the human output the span appears as the prefix
+              <code>handle_request{user="alice"}:audit{action="lookup"}:</code> before the event.
+              Spans are not printed as standalone start/end lines by this formatter; they show up
+              as context attached to the events they contain.
+            </li>
+            <li>
+              <code>in_scope</code> guarantees the exit happens even on an early return, because
+              it ties the entered interval to the closure's call. Use
+              <code>let _guard = span.enter();</code> when you need an explicit guard — and bind
+              it to a named variable so it is not dropped immediately.
+            </li>
+            <li>
+              A span also has a level (<code>Level::INFO</code> here). Its level matters for
+              filtering: a layer that filters out an INFO span will not know that span's fields
+              when it later formats an event that occurred inside it.
+            </li>
+          </ul>
+        </section>
+
+        <section id="hierarchy">
+          <h2>4. Span hierarchy &amp; context</h2>
+          <p class="why">
+            <strong>Why it matters:</strong> when a task calls helpers, the interesting question
+            is usually “which operation does this event belong to?” Nesting spans turns a flat
+            stream of lines into a trace tree: a child span's parent is whichever span was
+            current when the child was created.
+          </p>
+
+          <p>
+            Inside <code>handle_request</code>, the function's span is current. Calling
+            <code>fetch_user</code> creates its span inside that context, so
+            <code>fetch_user</code> becomes a child of <code>handle_request</code>; calling
+            <code>audit</code> likewise creates an <code>audit</code> child. Events inside
+            <code>fetch_user</code> belong to <code>fetch_user</code> and, transitively, to the
+            request that started it. The human formatter joins the chain with colons; the JSON
+            formatter lists it in the <code>spans</code> array from root to leaf.
+          </p>
+
+          <figure class="diagram">
+            <svg
+              viewBox="0 0 740 220"
+              role="img"
+              aria-labelledby="tree-title tree-desc"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <title id="tree-title">Two separate span trees</title>
+              <desc id="tree-desc">
+                Alice's request span has fetch_user and audit children; the fetch_user child
+                contains an info event. Bob's request span has the same two children, with a warn
+                event inside fetch_user. The two chains never mix.
+              </desc>
+              <text class="muted" x="180" y="15" text-anchor="middle">trace for alice</text>
+              <text class="muted" x="550" y="15" text-anchor="middle">trace for bob</text>
+
+              <rect class="box-accent" x="40" y="28" width="280" height="56" rx="8" />
+              <text class="title" x="180" y="52" text-anchor="middle">handle_request</text>
+              <text class="muted" x="180" y="70" text-anchor="middle">{user="alice"}</text>
+
+              <path class="arrow" d="M180 84 V100 M95 100 H265 M95 100 V112 M265 100 V112" />
+              <rect class="box" x="20" y="116" width="150" height="54" rx="8" />
+              <text x="95" y="140" text-anchor="middle">fetch_user</text>
+              <text class="muted" x="95" y="158" text-anchor="middle">{role="reader"}</text>
+
+              <rect class="box" x="190" y="116" width="150" height="54" rx="8" />
+              <text x="265" y="140" text-anchor="middle">audit</text>
+              <text class="muted" x="265" y="158" text-anchor="middle">{action="lookup"}</text>
+
+              <text class="muted" x="95" y="196" text-anchor="middle">INFO user found</text>
+              <text class="muted" x="265" y="196" text-anchor="middle">INFO audit written</text>
+
+              <rect class="box-accent" x="410" y="28" width="280" height="56" rx="8" />
+              <text class="title" x="550" y="52" text-anchor="middle">handle_request</text>
+              <text class="muted" x="550" y="70" text-anchor="middle">{user="bob"}</text>
+
+              <path class="arrow" d="M550 84 V100 M470 100 H635 M470 100 V112 M635 100 V112" />
+              <rect class="box" x="395" y="116" width="150" height="54" rx="8" />
+              <text x="470" y="140" text-anchor="middle">fetch_user</text>
+              <text class="muted" x="470" y="158" text-anchor="middle">{role="reader"}</text>
+
+              <rect class="box" x="560" y="116" width="150" height="54" rx="8" />
+              <text x="635" y="140" text-anchor="middle">audit</text>
+              <text class="muted" x="635" y="158" text-anchor="middle">{action="lookup"}</text>
+
+              <text class="warn-text" x="470" y="196" text-anchor="middle">
+                WARN user not found
+              </text>
+              <text class="muted" x="635" y="196" text-anchor="middle">INFO audit written</text>
+            </svg>
+            <figcaption>
+              Each request owns a separate tree. The event fields say what happened; the ancestor
+              spans say which operation and user it happened for.
+            </figcaption>
+          </figure>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">main.rs:43-50</figcaption>
+            <pre><code class="language-rust">// `#[instrument]` wraps this async fn in a span named `handle_request`.
+// Each call gets its own span, with `user` recorded as a structured field.
+<mark>#[tracing::instrument]</mark>
+async fn handle_request(user: &amp;str) -&gt; bool {
+    <mark>let found = fetch_user(user, "demo".to_string()).await.is_some();</mark>
+    <mark>audit("lookup");</mark>
+    found
+}</code></pre>
+          </figure>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">stdout — excerpts (timestamps removed)</figcaption>
+            <pre><code class="language-none">DEBUG handle_request{user="alice"}:fetch_user{user="alice" role="reader"}: tracing_demo: looking up user tag_len=4
+ WARN handle_request{user="bob"}:fetch_user{user="bob" role="reader"}: tracing_demo: user not found requested="bob" reason="missing"</code></pre>
+          </figure>
+
+          <ul>
+            <li>
+              Parentage is automatic: it is determined by the span that is current at the moment
+              a child span is created, not by a manual ID you pass around. Calling
+              <code>fetch_user</code> inside the request span makes it a child; calling it
+              outside any span would make it a root.
+            </li>
+            <li>
+              Fields are not inherited from parent spans into child output as duplicate text;
+              each span prints its own fields, and the reader sees the whole chain as one prefix.
+              The JSON <code>spans</code> array preserves the same chain explicitly: first
+              <code>handle_request</code>, then <code>fetch_user</code> or <code>audit</code>.
+            </li>
+            <li>
+              Because alice's and bob's requests are separate futures, each has its own current
+              span chain. Even though their lines are interleaved, every event stays attached to
+              the right user's tree.
+            </li>
+          </ul>
+        </section>
+
+        <section id="instrument">
+          <h2>5. Instrumenting functions &amp; async correctness</h2>
+          <p class="why">
+            <strong>Why it matters:</strong> most spans simply mean “this function call is
+            running”, so <code>#[instrument]</code> creates them for you. But an async function
+            is not a contiguous block of execution — it suspends at <code>.await</code> and is
+            resumed later, possibly on another thread, so its span must be attached to the
+            <em>future</em>, not held in a local guard.
+          </p>
+
+          <p>
+            <code>#[instrument]</code> on a function creates an INFO-level span named after the
+            function, records arguments as fields, and enters the span for the work. On a sync
+            function that means a guard around the body. On an <code>async fn</code> the macro
+            instruments the returned future: the span is entered whenever the future is polled
+            and exited when the future yields at an <code>.await</code>. <code>skip(tag)</code>
+            leaves an argument out of the fields so a large or uninteresting value does not appear
+            in every output; <code>fields(role = "reader")</code> adds a custom field.
+          </p>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">main.rs:52-62</figcaption>
+            <pre><code class="language-rust">// Arguments become span fields; `skip` keeps `tag` out; `fields` adds one.
+// The returned future is instrumented, so the span is entered on every poll.
+<mark>#[tracing::instrument(skip(tag), fields(role = "reader"))]</mark>
+async fn fetch_user(user: &amp;str, tag: String) -&gt; Option&lt;u64&gt; {
+    // TRACE is the finest level: detailed internals, off unless needed.
+    <mark>trace!(tag = %tag, "fetch_user received arguments");</mark>
+    debug!(tag_len = tag.len(), "looking up user");
+
+    // An await point suspends the future and leaves the span.
+    let delay = if user == "bob" { 20 } else { 10 };
+    <mark>tokio::time::sleep(Duration::from_millis(delay)).await;</mark></code></pre>
+          </figure>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">main.rs:33-35</figcaption>
+            <pre><code class="language-rust">    // Both futures run concurrently; each carries its own span across awaits.
+    <mark>let (alice, bob) = tokio::join!(handle_request("alice"), handle_request("bob"));</mark>
+    info!(alice, bob, "requests done");</code></pre>
+          </figure>
+
+          <p>
+            The naive alternative — writing <code>let _guard = span.enter();</code> before an
+            <code>.await</code> — is wrong for async code. The guard is a local variable holding
+            the thread's “current span”; when the future suspends, Rust does not return from the
+            function, so the guard has not been dropped. The span stays entered while the future
+            is idle, and another future polled on the same thread would record its events under
+            the wrong span. The correct tool is <code>Future::instrument(span)</code> (from
+            <code>tracing::Instrument</code>), which wraps a future so the span is entered anew
+            on each poll; <code>#[instrument]</code> on an <code>async fn</code> does exactly
+            that.
+          </p>
+
+          <figure class="diagram">
+            <svg
+              viewBox="0 0 740 250"
+              role="img"
+              aria-labelledby="async-title async-desc"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <title id="async-title">Async polling and span entry</title>
+              <desc id="async-desc">
+                In the first poll round, alice's span is entered for her TRACE and DEBUG events,
+                then exited at await; bob's is entered for his TRACE and DEBUG events, then
+                exited at await. While both sleep no span is entered. When timers fire, each
+                future re-enters its own span to record its remaining events.
+              </desc>
+              <defs>
+                <marker
+                  id="arrow-async"
+                  markerWidth="9"
+                  markerHeight="9"
+                  refX="8"
+                  refY="4.5"
+                  orient="auto"
+                >
+                  <path class="arrowhead" d="M0,0 L9,4.5 L0,9 z" />
+                </marker>
+              </defs>
+
+              <text class="muted" x="16" y="26">initial poll round</text>
+
+              <rect class="box" x="16" y="38" width="214" height="64" rx="8" />
+              <text class="title" x="123" y="60" text-anchor="middle">poll alice future</text>
+              <text class="muted" x="123" y="78" text-anchor="middle">enter span → TRACE + DEBUG</text>
+              <text class="muted" x="123" y="94" text-anchor="middle">await sleep → exit span</text>
+
+              <path class="arrow" d="M230 70 H250" marker-end="url(#arrow-async)" />
+
+              <rect class="box" x="254" y="38" width="214" height="64" rx="8" />
+              <text class="title" x="361" y="60" text-anchor="middle">poll bob future</text>
+              <text class="muted" x="361" y="78" text-anchor="middle">enter span → TRACE + DEBUG</text>
+              <text class="muted" x="361" y="94" text-anchor="middle">await sleep → exit span</text>
+
+              <path class="arrow" d="M468 70 H488" marker-end="url(#arrow-async)" />
+
+              <rect class="box-alt" x="492" y="38" width="232" height="64" rx="8" />
+              <text class="title" x="608" y="60" text-anchor="middle">both futures suspended</text>
+              <text class="muted" x="608" y="78" text-anchor="middle">no span is entered</text>
+              <text class="muted" x="608" y="94" text-anchor="middle">timers: 10 ms / 20 ms</text>
+
+              <text class="muted" x="16" y="148">after timers fire</text>
+
+              <rect class="box-accent" x="16" y="160" width="330" height="70" rx="8" />
+              <text class="title" x="181" y="182" text-anchor="middle">alice timer fires (10 ms)</text>
+              <text class="muted" x="181" y="200" text-anchor="middle">re-enter alice span</text>
+              <text class="muted" x="181" y="216" text-anchor="middle">
+                INFO user found → audit span → INFO audit
+              </text>
+
+              <path class="arrow" d="M346 195 H370" marker-end="url(#arrow-async)" />
+
+              <rect class="box-accent" x="374" y="160" width="350" height="70" rx="8" />
+              <text class="title" x="549" y="182" text-anchor="middle">bob timer fires (20 ms)</text>
+              <text class="muted" x="549" y="200" text-anchor="middle">re-enter bob span</text>
+              <text class="muted" x="549" y="216" text-anchor="middle">
+                WARN user not found → audit span → INFO audit
+              </text>
+            </svg>
+            <figcaption>
+              The spans are entered only while a future is being polled. Suspending at
+              <code>.await</code> exits them, so interleaved futures never share context.
+            </figcaption>
+          </figure>
+
+          <ul>
+            <li>
+              Both requests run on a single thread via <code>tokio::join!</code>. Initially alice
+              is polled until her <code>.await</code>, then bob is polled until his. Each emits a
+              TRACE line then a DEBUG line; all four appear before either timer fires, each under
+              its own span.
+            </li>
+            <li>
+              The TRACE event is the finest-grained diagnostic: it captures the raw
+              <code>tag</code> argument that the span deliberately skips. The human layer's
+              <code>LevelFilter::TRACE</code> includes it; the JSON layer's
+              <code>LevelFilter::INFO</code> drops it along with the DEBUG events.
+            </li>
+            <li>
+              When alice's 10&nbsp;ms timer fires, her future is polled again and
+              <code>fetch_user</code>'s span is re-entered before the INFO event and the
+              <code>audit</code> child span. Bob's 20&nbsp;ms timer does the same later. The
+              output shows each event under the correct <code>user</code> chain.
+            </li>
+            <li>
+              <code>#[instrument]</code> is not limited to async functions; on sync functions it
+              enters the span for the body. When calling an already-created future by hand, use
+              <code>future.instrument(span)</code> to get the same per-poll behavior.
+            </li>
+            <li>
+              The macro records all arguments by default, so nested calls can repeat the same
+              value (here <code>user</code> appears on both parent and child). Use
+              <code>skip</code>, <code>skip_all</code>, or explicit <code>fields</code> to keep
+              spans focused and to avoid logging sensitive or expensive values.
+            </li>
+          </ul>
+        </section>
+
+        <section id="filtering">
+          <h2>6. Filtering what is seen</h2>
+          <p class="why">
+            <strong>Why it matters:</strong> diagnostics are most useful when you can dial their
+            verbosity per destination. Filters decide which spans and events a layer accepts;
+            here the same program gives you verbose human output and quieter JSON without
+            changing any emitting code.
+          </p>
+
+          <figure class="snippet">
+            <figcaption class="snippet-label">main.rs:14-23</figcaption>
+            <pre><code class="language-rust">    let human = fmt::layer()
+        .with_writer(io::stdout)
+        .with_ansi(false)
+        <mark>.with_filter(LevelFilter::TRACE);</mark>
+    let json = fmt::layer()
+        .with_writer(io::stderr)
+        .json()
+        .with_current_span(true)
+        .with_span_list(true)
+        <mark>.with_filter(LevelFilter::INFO);</mark></code></pre>
+          </figure>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Layer</th>
+                <th>Destination</th>
+                <th>Filter</th>
+                <th>Records accepted</th>
+                <th>Lines</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>fmt::layer()</code></td>
+                <td>stdout</td>
+                <td><code>LevelFilter::TRACE</code></td>
+                <td>TRACE, DEBUG, INFO, WARN, ERROR</td>
+                <td>11</td>
+              </tr>
+              <tr>
+                <td><code>fmt::layer().json()</code></td>
+                <td>stderr</td>
+                <td><code>LevelFilter::INFO</code></td>
+                <td>INFO, WARN, ERROR</td>
+                <td>7</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <ul>
+            <li>
+              <code>LevelFilter</code> is a severity threshold: <code>TRACE</code> accepts
+              everything, including the finest-grained TRACE events; <code>DEBUG</code> accepts
+              DEBUG and everything more severe but not TRACE; <code>INFO</code> drops DEBUG and
+              TRACE. That is why the two TRACE events and two DEBUG events appear only in
+              <code>human.txt</code>, while all INFO, WARN, and ERROR events appear in both
+              outputs.
+            </li>
+            <li>
+              Each <code>.with_filter(...)</code> belongs to its own layer. Filters are evaluated
+              before a layer formats or writes a record, so rejected records never reach that
+              layer's destination.
+            </li>
+            <li>
+              Per-layer filters apply to <em>spans as well as events</em>. In this example both
+              layers allow INFO, and the spans in the example are INFO-level, so both layers see
+              the spans and the JSON output includes <code>span</code> and
+              <code>spans</code>. If the JSON filter were <code>WARN</code>, the INFO spans would
+              be filtered out for that layer too, and its WARN event would have no span context
+              attached. Allow the span levels a layer needs if you want span fields there.
+            </li>
+            <li>
+              For runtime configuration by target as well as level, <code>tracing-subscriber</code>
+              offers <code>EnvFilter</code> (enable the <code>env-filter</code> Cargo feature),
+              which reads directives such as <code>RUST_LOG=tracing_demo=debug,hyper=info</code>.
+              <code>LevelFilter</code> is the simpler fixed-threshold form used here.
+            </li>
+          </ul>
+        </section>
+
+        <section id="pitfalls">
+          <h2>Common pitfalls</h2>
+          <ul>
+            <li>
+              <strong>“My events produce no output.”</strong> No subscriber is installed. The
+              emitting macros alone are silent; install one with
+              <code>tracing_subscriber::fmt::init()</code> or a registry as in the example, early
+              in <code>main</code>. Remember that installing a global default a second time
+              panics.
+            </li>
+            <li>
+              <strong>Saying <code>let _ = span.enter();</code></strong> binds the guard to
+              <code>_</code>, which drops it immediately, so the span is never current for the
+              code that follows. Bind it to a named variable such as
+              <code>let _guard = span.enter();</code>, or use <code>in_scope</code>.
+            </li>
+            <li>
+              <strong>Holding an enter guard across <code>.await</code></strong> keeps the span
+              entered while the future is suspended, so another future polled on the same thread
+              inherits the wrong span; on a multi-threaded runtime the future can even resume on
+              a different thread, so the enter and exit bookkeeping happens on different
+              threads. Instrument the future with <code>#[instrument]</code> on the async
+              function or <code>future.instrument(span)</code> instead.
+            </li>
+            <li>
+              <strong>Formatting instead of structuring.</strong> <code>info!("user {} failed", id)</code>
+              produces one opaque string message; <code>info!(user_id = id, "request failed")</code>
+              keeps <code>user_id</code> as a queryable field and the human message separate.
+              Prefer fields for data and the message for prose.
+            </li>
+            <li>
+              <strong>Expecting errors to log themselves.</strong> Returning <code>Err(...)</code>
+              or propagating it with <code>?</code> emits nothing; errors are ordinary values.
+              Emit an <code>error!</code> event where the failure is observed, as the example
+              does in <code>main</code>, or use <code>#[instrument(err)]</code> on a
+              <code>Result</code>-returning function.
+            </li>
+            <li>
+              <strong>Expecting span fields to track mutations.</strong> Span fields are
+              captured when the span is created. Changing a variable afterward does not update
+              the span; call <code>span.record("field", value)</code> to update a field declared
+              at creation (use <code>field::Empty</code> for values known only later), or emit an
+              event with the new value as an event field.
+            </li>
+            <li>
+              <strong>Forgetting that filtering spans can erase context.</strong> A per-layer
+              filter that rejects a span's level also hides that span from the layer, so later
+              events accepted by the layer lose its fields. Make sure the layer's filter allows
+              the span levels whose context you want to display.
+            </li>
+            <li>
+              <strong>Leaving TRACE enabled everywhere.</strong> TRACE is the most verbose level
+              and can be very high-volume; the example enables it on the human layer only to
+              show the TRACE event. Prefer INFO or a higher threshold in production, or enable
+              TRACE per target or module with <code>EnvFilter</code> when diagnosing a specific
+              problem.
+            </li>
+            <li>
+              <strong>A span field named <code>name</code>.</strong> In the JSON formatter, span
+              objects use <code>name</code> for the span's own name. A field also called
+              <code>name</code> produces a duplicate JSON key; use a more specific field name
+              such as <code>user</code>, as the example does.
+            </li>
+          </ul>
+        </section>
+
+        <section id="takeaways">
+          <h2>Key Takeaways</h2>
+          <p>
+            <code>tracing</code> separates <em>instrumentation</em> from <em>collection</em>:
+            emitting code records structured events with typed fields and marks units of work
+            with spans, while a subscriber and its layers decide how, where, and at what
+            verbosity those records are observed. Spans carry context automatically through
+            synchronous calls and, when attached to futures with <code>#[instrument]</code> or
+            <code>.instrument()</code>, safely across concurrent async work. Once events, spans,
+            and per-layer filters fit together, a flat log stream becomes a queryable tree of
+            what your program did and for whom.
+          </p>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      window.Prism = window.Prism || {};
+      window.Prism.manual = true;
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/prism.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-rust.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-json.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/keep-markup/prism-keep-markup.min.js"></script>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var toggle = document.getElementById("theme-toggle");
+
+        function effectiveTheme() {
+          var attr = root.getAttribute("data-theme");
+          if (attr === "light" || attr === "dark") return attr;
+          return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        }
+
+        if (toggle) {
+          toggle.addEventListener("click", function () {
+            var next = effectiveTheme() === "dark" ? "light" : "dark";
+            root.setAttribute("data-theme", next);
+            try {
+              localStorage.setItem("theme", next);
+            } catch (e) {}
+          });
+        }
+
+        function copyText(text, codeEl) {
+          function legacyCopy() {
+            var ok = false;
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.top = "-1000px";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+              ok = document.execCommand("copy");
+            } catch (e) {}
+            document.body.removeChild(ta);
+            if (!ok && codeEl) {
+              var range = document.createRange();
+              range.selectNodeContents(codeEl);
+              var sel = window.getSelection();
+              sel.removeAllRanges();
+              sel.addRange(range);
+              try {
+                ok = document.execCommand("copy");
+              } catch (e) {}
+            }
+            return ok;
+          }
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text).then(
+              function () {
+                return true;
+              },
+              function () {
+                return legacyCopy();
+              }
+            );
+          }
+          return Promise.resolve(legacyCopy());
+        }
+
+        var pres = document.querySelectorAll("pre");
+        pres.forEach(function (pre) {
+          var code = pre.querySelector("code");
+          if (!code) return;
+          var wrapper = document.createElement("div");
+          wrapper.className = "code-block";
+          pre.parentNode.insertBefore(wrapper, pre);
+          wrapper.appendChild(pre);
+
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "copy-btn";
+          btn.textContent = "Copy";
+          btn.setAttribute("aria-label", "Copy code to clipboard");
+          wrapper.appendChild(btn);
+
+          btn.addEventListener("click", function () {
+            copyText(code.textContent, code).then(function (ok) {
+              btn.textContent = ok ? "Copied!" : "Press Ctrl+C";
+              window.setTimeout(function () {
+                btn.textContent = "Copy";
+              }, 1600);
+            });
+          });
+        });
+
+        document.querySelectorAll("pre code").forEach(function (code) {
+          if (code.querySelector("mark")) {
+            code.classList.add("keep-markup");
+          }
+        });
+
+        if (window.Prism && typeof window.Prism.highlightAll === "function") {
+          window.Prism.highlightAll();
+        }
+      })();
+    </script>
+  </body>
+</html>
