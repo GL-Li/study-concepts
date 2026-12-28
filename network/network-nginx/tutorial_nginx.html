@@ -1,0 +1,1875 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>nginx — Tutorial</title>
+    <script>
+      // Set the theme before first paint to avoid a flash.
+      try {
+        var savedTheme = localStorage.getItem("theme");
+        if (savedTheme === "light" || savedTheme === "dark") {
+          document.documentElement.setAttribute("data-theme", savedTheme);
+        }
+      } catch (e) {}
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fdf6e3;
+        --surface: #eee8d5;
+        --surface-2: #f6f0de;
+        --code-bg: #f7f1df;
+        --code-meta-bg: #eee8d5;
+        --code-inline-bg: #ece5d1;
+        --fg: #586e75;
+        --fg-strong: #073642;
+        --muted: #657b83;
+        --border: #d7cfb7;
+        --border-strong: #b6ab8e;
+        --accent: #268bd2;
+        --link: #1c6ea4;
+        --accent-soft: rgba(38, 139, 210, 0.12);
+        --warn: #9a6a00;
+        --warn-soft: rgba(181, 137, 0, 0.14);
+        --green: #6f7f00;
+        --mark-bg: rgba(181, 137, 0, 0.26);
+        --shadow: 0 1px 2px rgba(0, 43, 54, 0.07);
+        --tok-comment: #657b83;
+        --tok-keyword: #6f7f00;
+        --tok-string: #1f8a83;
+        --tok-number: #c0266f;
+        --tok-function: #1f79b5;
+        --tok-variable: #b84412;
+        --tok-punct: #586e75;
+        --tok-operator: #586e75;
+        --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #002b36;
+        --surface: #073642;
+        --surface-2: #0a3a47;
+        --code-bg: #042f3a;
+        --code-meta-bg: #073642;
+        --code-inline-bg: #0a3a47;
+        --fg: #93a1a1;
+        --fg-strong: #eee8d5;
+        --muted: #839496;
+        --border: #164e5a;
+        --border-strong: #2b6672;
+        --accent: #268bd2;
+        --link: #7cc7ef;
+        --accent-soft: rgba(38, 139, 210, 0.18);
+        --warn: #d6a526;
+        --warn-soft: rgba(181, 137, 0, 0.2);
+        --green: #9fb52a;
+        --mark-bg: rgba(181, 137, 0, 0.38);
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+        --tok-comment: #7f959c;
+        --tok-keyword: #c9a227;
+        --tok-string: #43c2b8;
+        --tok-number: #e05a9b;
+        --tok-function: #55a9e6;
+        --tok-variable: #e58a62;
+        --tok-punct: #a0b0b3;
+        --tok-operator: #a0b0b3;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #002b36;
+          --surface: #073642;
+          --surface-2: #0a3a47;
+          --code-bg: #042f3a;
+          --code-meta-bg: #073642;
+          --code-inline-bg: #0a3a47;
+          --fg: #93a1a1;
+          --fg-strong: #eee8d5;
+          --muted: #839496;
+          --border: #164e5a;
+          --border-strong: #2b6672;
+          --accent: #268bd2;
+          --link: #7cc7ef;
+          --accent-soft: rgba(38, 139, 210, 0.18);
+          --warn: #d6a526;
+          --warn-soft: rgba(181, 137, 0, 0.2);
+          --green: #9fb52a;
+          --mark-bg: rgba(181, 137, 0, 0.38);
+          --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+          --tok-comment: #7f959c;
+          --tok-keyword: #c9a227;
+          --tok-string: #43c2b8;
+          --tok-number: #e05a9b;
+          --tok-function: #55a9e6;
+          --tok-variable: #e58a62;
+          --tok-punct: #a0b0b3;
+          --tok-operator: #a0b0b3;
+        }
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.65;
+      }
+
+      .wrap {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        max-width: 1240px;
+        margin: 0 auto;
+      }
+
+      .sidebar {
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100vh;
+        overflow-y: auto;
+        padding: 1.25rem 1rem 2rem;
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        margin-bottom: 1rem;
+      }
+
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 2.2rem;
+        height: 2.2rem;
+        border-radius: 8px;
+        background: var(--accent);
+        color: #ffffff;
+        font-family: var(--mono);
+        font-size: 1.05rem;
+        font-weight: 800;
+      }
+
+      .brand > div strong {
+        display: block;
+        color: var(--fg-strong);
+        line-height: 1.1;
+      }
+
+      .brand > div span {
+        display: block;
+        color: var(--muted);
+        font-size: 0.75rem;
+        line-height: 1.3;
+      }
+
+      #theme-toggle {
+        width: 100%;
+        margin-bottom: 1.1rem;
+        padding: 0.45rem 0.65rem;
+        border: 1px solid var(--border-strong);
+        border-radius: 7px;
+        background: var(--bg);
+        color: var(--fg-strong);
+        font: inherit;
+        font-size: 0.82rem;
+        cursor: pointer;
+      }
+
+      #theme-toggle:hover {
+        border-color: var(--accent);
+        color: var(--link);
+      }
+
+      .toc-title {
+        margin: 0 0 0.4rem;
+        color: var(--muted);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .toc {
+        display: flex;
+        flex-direction: column;
+        gap: 0.12rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .toc a {
+        display: block;
+        padding: 0.3rem 0.5rem;
+        border-radius: 6px;
+        color: var(--fg);
+        font-size: 0.86rem;
+        line-height: 1.35;
+        text-decoration: none;
+      }
+
+      .toc a:hover,
+      .toc a:focus-visible {
+        background: var(--accent-soft);
+        color: var(--fg-strong);
+        outline: none;
+      }
+
+      main {
+        width: 100%;
+        max-width: 860px;
+        min-width: 0;
+        margin: 0 auto;
+        padding: 2rem clamp(1.1rem, 3vw, 2.5rem) 4rem;
+      }
+
+      .hero {
+        margin-bottom: 1.75rem;
+        padding: 1.25rem 0 1.75rem;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .eyebrow {
+        margin: 0 0 0.5rem;
+        color: var(--link);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0 0 0.75rem;
+        color: var(--fg-strong);
+        font-size: clamp(2.4rem, 6vw, 3.6rem);
+        letter-spacing: -0.02em;
+        line-height: 1.05;
+      }
+
+      .lede {
+        max-width: 62ch;
+        margin: 0 0 1rem;
+        font-size: 1.12rem;
+      }
+
+      .meta-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .meta-pills li {
+        margin: 0;
+        padding: 0.22rem 0.6rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface-2);
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+
+      section {
+        margin: 2.4rem 0;
+      }
+
+      h2 {
+        margin: 0 0 0.65rem;
+        color: var(--fg-strong);
+        font-size: 1.6rem;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+        scroll-margin-top: 1.25rem;
+      }
+
+      h3 {
+        margin: 1.6rem 0 0.4rem;
+        color: var(--fg-strong);
+        font-size: 1.15rem;
+        line-height: 1.35;
+      }
+
+      p {
+        margin: 0.65rem 0;
+      }
+
+      a {
+        color: var(--link);
+        text-underline-offset: 0.16em;
+      }
+
+      a:hover {
+        color: var(--fg-strong);
+      }
+
+      strong {
+        color: var(--fg-strong);
+      }
+
+      ul,
+      ol {
+        padding-left: 1.35rem;
+      }
+
+      li {
+        margin: 0.4rem 0;
+      }
+
+      li > ul {
+        margin-top: 0.25rem;
+      }
+
+      code {
+        padding: 0.12em 0.35em;
+        border-radius: 4px;
+        background: var(--code-inline-bg);
+        font-family: var(--mono);
+        font-size: 0.88em;
+        overflow-wrap: anywhere;
+      }
+
+      pre code {
+        padding: 0;
+        border-radius: 0;
+        background: none;
+        font-size: inherit;
+        overflow-wrap: normal;
+      }
+
+      .code-block {
+        margin: 1rem 0;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--code-bg);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .code-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        min-height: 2rem;
+        padding: 0.35rem 0.65rem 0.35rem 0.8rem;
+        border-bottom: 1px solid var(--border);
+        background: var(--code-meta-bg);
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.74rem;
+      }
+
+      .code-label {
+        overflow-wrap: anywhere;
+      }
+
+      .copy-btn {
+        flex: 0 0 auto;
+        padding: 0.32rem 0.6rem;
+        border: 1px solid var(--border-strong);
+        border-radius: 6px;
+        background: var(--bg);
+        color: var(--fg-strong);
+        font-family: var(--sans);
+        font-size: 0.76rem;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .copy-btn:hover {
+        border-color: var(--accent);
+        color: var(--link);
+      }
+
+      .copy-btn:focus-visible,
+      #theme-toggle:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .copy-btn.copied {
+        border-color: var(--green);
+        color: var(--green);
+      }
+
+      .code-block pre {
+        margin: 0;
+        padding: 0.95rem 1rem;
+        overflow-x: auto;
+        color: var(--fg-strong);
+        font-family: var(--mono);
+        font-size: 0.82rem;
+        line-height: 1.6;
+        tab-size: 4;
+      }
+
+      pre mark,
+      code mark {
+        padding: 0;
+        background: var(--mark-bg);
+        box-shadow: inset 0 -1px 0 var(--warn);
+        color: inherit;
+      }
+
+      .callout {
+        margin: 1.1rem 0;
+        padding: 0.75rem 1rem;
+        border-left: 4px solid var(--accent);
+        border-radius: 0 8px 8px 0;
+        background: var(--surface);
+      }
+
+      .callout.warn {
+        border-left-color: var(--warn);
+        background: var(--warn-soft);
+      }
+
+      .callout > :first-child {
+        margin-top: 0;
+      }
+
+      .callout > :last-child {
+        margin-bottom: 0;
+      }
+
+      .log-line {
+        display: block;
+        margin: 0.35rem 0 0;
+        padding: 0.6rem 0.7rem;
+        border-radius: 6px;
+        background: var(--code-bg);
+        font-family: var(--mono);
+        font-size: 0.78rem;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .table-wrap {
+        margin: 1rem 0;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        min-width: 600px;
+        border-collapse: collapse;
+        background: var(--bg);
+        font-size: 0.9rem;
+      }
+
+      th,
+      td {
+        padding: 0.55rem 0.75rem;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      thead th {
+        background: var(--surface);
+        color: var(--fg-strong);
+        font-size: 0.8rem;
+        letter-spacing: 0.02em;
+      }
+
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
+      td code,
+      th code {
+        white-space: nowrap;
+      }
+
+      figure.diagram {
+        margin: 1.25rem 0;
+        padding: 0.85rem;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+      }
+
+      .svg-scroll {
+        overflow-x: auto;
+      }
+
+      .svg-scroll svg {
+        display: block;
+        width: 100%;
+        min-width: 680px;
+        height: auto;
+      }
+
+      figcaption {
+        margin-top: 0.65rem;
+        color: var(--muted);
+        font-size: 0.85rem;
+        line-height: 1.5;
+      }
+
+      figure.diagram text {
+        fill: var(--fg);
+        font-family: var(--sans);
+        font-size: 13px;
+      }
+
+      figure.diagram .svg-title {
+        fill: var(--fg-strong);
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      figure.diagram .svg-sub {
+        fill: var(--muted);
+        font-size: 12px;
+      }
+
+      figure.diagram .svg-small {
+        fill: var(--muted);
+        font-size: 11px;
+      }
+
+      figure.diagram .svg-text {
+        fill: var(--fg);
+        font-size: 12px;
+      }
+
+      figure.diagram .svg-lbl {
+        fill: var(--fg);
+        font-size: 12px;
+        paint-order: stroke;
+        stroke: var(--surface);
+        stroke-width: 4px;
+        stroke-linejoin: round;
+      }
+
+      figure.diagram .box {
+        fill: var(--surface-2);
+        stroke: var(--border-strong);
+        stroke-width: 1.5;
+      }
+
+      figure.diagram .box-accent {
+        fill: var(--accent-soft);
+        stroke: var(--accent);
+        stroke-width: 1.5;
+      }
+
+      figure.diagram .box-soft {
+        fill: var(--surface);
+        stroke: var(--border);
+        stroke-width: 1.2;
+      }
+
+      figure.diagram .zone {
+        fill: var(--bg);
+        stroke: var(--border-strong);
+        stroke-width: 1.5;
+        stroke-dasharray: 6 6;
+      }
+
+      figure.diagram .line {
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 1.8;
+      }
+
+      figure.diagram .dash {
+        stroke-dasharray: 5 5;
+      }
+
+      .page-footer {
+        margin-top: 3rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      .page-footer ul {
+        margin: 0.4rem 0 0;
+      }
+
+      /* Prism token colors follow the Solarized variables, so they switch with the theme. */
+      .token.comment,
+      .token.prolog,
+      .token.doctype,
+      .token.cdata {
+        color: var(--tok-comment);
+        font-style: italic;
+      }
+
+      .token.punctuation {
+        color: var(--tok-punct);
+      }
+
+      .token.property,
+      .token.tag,
+      .token.boolean,
+      .token.number,
+      .token.constant,
+      .token.symbol,
+      .token.deleted {
+        color: var(--tok-number);
+      }
+
+      .token.selector,
+      .token.attr-name,
+      .token.string,
+      .token.char,
+      .token.builtin,
+      .token.inserted {
+        color: var(--tok-string);
+      }
+
+      .token.operator,
+      .token.entity,
+      .token.url,
+      .language-css .token.string,
+      .style .token.string {
+        color: var(--tok-operator);
+      }
+
+      .token.atrule,
+      .token.attr-value,
+      .token.keyword {
+        color: var(--tok-keyword);
+        font-weight: 600;
+      }
+
+      .token.function,
+      .token.class-name {
+        color: var(--tok-function);
+      }
+
+      .token.regex,
+      .token.important,
+      .token.variable {
+        color: var(--tok-variable);
+      }
+
+      .token.important,
+      .token.bold {
+        font-weight: 700;
+      }
+
+      .token.italic {
+        font-style: italic;
+      }
+
+      @media (max-width: 820px) {
+        .wrap {
+          grid-template-columns: 1fr;
+        }
+
+        .sidebar {
+          position: static;
+          height: auto;
+          padding: 1rem;
+          border-right: 0;
+          border-bottom: 1px solid var(--border);
+        }
+
+        .brand {
+          margin-bottom: 0.75rem;
+        }
+
+        #theme-toggle {
+          width: auto;
+          margin-bottom: 0.8rem;
+        }
+
+        .toc {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+          gap: 0.15rem 0.5rem;
+        }
+
+        main {
+          padding: 1.25rem 1rem 3rem;
+        }
+
+        figure.diagram {
+          padding: 0.55rem;
+        }
+      }
+
+      @media print {
+        :root,
+        :root[data-theme="dark"],
+        :root:not([data-theme="light"]) {
+          color-scheme: light;
+          --bg: #ffffff;
+          --surface: #ffffff;
+          --surface-2: #f5f5f5;
+          --code-bg: #f7f7f7;
+          --code-meta-bg: #ffffff;
+          --code-inline-bg: #eeeeee;
+          --fg: #111111;
+          --fg-strong: #000000;
+          --muted: #333333;
+          --border: #bbbbbb;
+          --border-strong: #888888;
+          --accent: #0645ad;
+          --link: #0645ad;
+          --accent-soft: #eef4ff;
+          --warn: #7a4b00;
+          --warn-soft: #fff4e5;
+          --green: #1a5c1a;
+          --mark-bg: #fff2a8;
+          --shadow: none;
+          --tok-comment: #444444;
+          --tok-keyword: #000000;
+          --tok-string: #222222;
+          --tok-number: #222222;
+          --tok-function: #000000;
+          --tok-variable: #222222;
+          --tok-punct: #333333;
+          --tok-operator: #222222;
+        }
+
+        body {
+          background: #ffffff;
+          color: #000000;
+        }
+
+        .wrap {
+          display: block;
+          max-width: none;
+        }
+
+        .sidebar,
+        .copy-btn,
+        #theme-toggle {
+          display: none !important;
+        }
+
+        main {
+          max-width: none;
+          padding: 0;
+        }
+
+        .hero {
+          padding-top: 0;
+        }
+
+        a {
+          color: #0645ad;
+          text-decoration: underline;
+        }
+
+        figure,
+        table,
+        .table-wrap,
+        pre,
+        .code-block,
+        .callout {
+          break-inside: avoid;
+        }
+
+        h1,
+        h2,
+        h3 {
+          break-after: avoid;
+        }
+
+        .code-block pre {
+          white-space: pre-wrap;
+          overflow-wrap: anywhere;
+        }
+
+        .svg-scroll {
+          overflow: visible;
+        }
+
+        .svg-scroll svg {
+          min-width: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">N</span>
+          <div>
+            <strong>nginx</strong>
+            <span>hands-on tutorial</span>
+          </div>
+        </div>
+        <button id="theme-toggle" type="button" aria-label="Switch color theme">Dark theme</button>
+        <nav aria-label="On this page">
+          <p class="toc-title">On this page</p>
+          <ol class="toc">
+            <li><a href="#how-to-use">How to Use</a></li>
+            <li><a href="#what-you-learn">What You'll Learn</a></li>
+            <li><a href="#example">The Example</a></li>
+            <li><a href="#topology">1. Ports, DNS &amp; Docker</a></li>
+            <li><a href="#config">2. Process model &amp; config</a></li>
+            <li><a href="#locations">3. Servers &amp; locations</a></li>
+            <li><a href="#static">4. Static files</a></li>
+            <li><a href="#proxy">5. Reverse proxy</a></li>
+            <li><a href="#upstream">6. Upstreams &amp; failover</a></li>
+            <li><a href="#compression">7. Compression &amp; caching</a></li>
+            <li><a href="#operations">8. Logs, tests &amp; reload</a></li>
+            <li><a href="#pitfalls">Common pitfalls</a></li>
+            <li><a href="#takeaways">Key Takeaways</a></li>
+          </ol>
+        </nav>
+      </aside>
+
+      <main>
+        <header class="hero">
+          <p class="eyebrow">Hands-on tutorial</p>
+          <h1>nginx</h1>
+          <p class="lede">Serve static files, reverse-proxy an API, load-balance two backends, and reload safely — all in a small Docker lab you can run locally.</p>
+          <ul class="meta-pills" aria-label="Tutorial facts">
+            <li>20–30 minutes</li>
+            <li>Docker only</li>
+            <li>nginx 1.30.9</li>
+            <li>No prior nginx knowledge</li>
+          </ul>
+        </header>
+
+        <section id="how-to-use">
+          <h2>How to Use</h2>
+          <p>You need <strong>Docker Engine with Compose v2</strong> (<code>docker compose version</code>) and <code>curl</code>. nginx and two tiny Python backends run in containers, so nothing is installed globally. The first run pulls <code>nginx:1.30.9-alpine</code> and <code>python:3.14.6-alpine</code>.</p>
+          <p>Save the complete script from <a href="#example">The Example</a> as <code>nginx_lab.sh</code> in an empty directory, then start it:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">Terminal · start the lab</span></div>
+  <pre><code class="language-bash"># Save the full script from "The Example" as nginx_lab.sh, then:
+bash nginx_lab.sh
+</code></pre>
+</div>
+          <p>The script creates <code>./nginx-lab</code>, starts the Compose stack, waits for nginx to answer its health route, and prints <strong>Lab is up.</strong> From the generated directory, run these experiments:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">Terminal · inside nginx-lab/</span></div>
+  <pre><code class="language-bash">cd nginx-lab
+
+# Round-robin: call the API twice and compare the "instance" field.
+curl -s http://localhost:8080/api/info
+curl -s http://localhost:8080/api/info
+
+# Static cache headers, then the same request asking for gzip.
+curl -sI http://localhost:8080/assets/theme.css
+curl -sI -H 'Accept-Encoding: gzip' http://localhost:8080/assets/theme.css
+
+# Exact match handled by nginx itself.
+curl -s http://localhost:8080/healthz
+
+# Custom access log (the official image writes logs to stdout/stderr).
+docker compose logs --tail=20 nginx
+
+# Failover: stop one backend, call the API with response headers, start it again.
+docker compose stop backend-a
+curl -s -D - http://localhost:8080/api/info
+docker compose start backend-a
+
+# After editing nginx/nginx.conf: validate, then reload gracefully.
+docker compose exec nginx nginx -t
+docker compose exec nginx nginx -s reload
+
+# Stop and remove the lab.
+docker compose down
+</code></pre>
+</div>
+
+          <h3>What to observe</h3>
+          <ul>
+            <li><strong>In the browser:</strong> <code>http://localhost:8080</code> shows the static page. Each click of <em>Call /api/info</em> appends a row. The <code>instance</code> value alternates between <code>backend-a</code> and <code>backend-b</code>; <code>path</code> is <code>/api/info</code>; <code>X-Real-IP</code> is the address nginx saw, which is usually Docker's bridge gateway rather than your browser's address.</li>
+            <li><strong>From curl:</strong> the two <code>/api/info</code> calls return JSON such as <code>{"instance": "backend-a", "path_seen_by_backend": "/api/info", "host_header": "localhost", ...}</code>, then the same object with <code>"instance": "backend-b"</code>. If you add <code>-D -</code> to curl, the response headers include <code>X-Upstream</code> with an address such as <code>172.x.x.x:8000</code>; container IPs differ on every run.</li>
+            <li><strong>Static headers:</strong> the first CSS request shows <code>Content-Type: text/css</code>, <code>Cache-Control: max-age=3600</code>, an <code>Expires</code> header, and <code>Vary: Accept-Encoding</code>. The request with <code>Accept-Encoding: gzip</code> adds <code>Content-Encoding: gzip</code>. <code>/healthz</code> prints <code>ok</code>.</li>
+            <li><strong>Logs:</strong> each API request produces a line ending like <code>upstream=172.x.x.x:8000 upstream_status=200 time=0.001</code>. Direct responses such as the CSS file show <code>upstream=- upstream_status=-</code>.</li>
+            <li><strong>Failover:</strong> after <code>docker compose stop backend-a</code>, the API still returns <code>200</code> with <code>backend-b</code>. One request may show two addresses in <code>X-Upstream</code> and a log line <code>upstream_status=502, 200</code>: nginx tried <code>backend-a</code>, failed, then retried <code>backend-b</code>. After <code>docker compose start backend-a</code>, wait about 10 seconds (the default <code>fail_timeout</code>) and <code>backend-a</code> rejoins the rotation.</li>
+            <li><strong>Reload:</strong> edits to files under <code>site/</code> appear on refresh without touching nginx. Edits to <code>nginx/nginx.conf</code> need <code>nginx -t</code> followed by <code>nginx -s reload</code>, as shown above.</li>
+          </ul>
+          <p>If port <code>8080</code> is already in use, change the host side of <code>"127.0.0.1:8080:80"</code> on line 15 of the script before running, and use the new port in the curl commands.</p>
+        </section>
+
+        <section id="what-you-learn">
+          <h2>What You'll Learn</h2>
+          <ul>
+            <li>How Docker publishes a host port and resolves service names so nginx can reach private backends.</li>
+            <li>How nginx is organized: master and worker processes, directives, blocks, and nested contexts.</li>
+            <li>How <code>server</code> and <code>location</code> matching choose between exact, prefix, and regex routes.</li>
+            <li>How nginx serves static files with <code>root</code>, <code>index</code>, <code>try_files</code>, MIME types, and <code>sendfile</code>.</li>
+            <li>How <code>proxy_pass</code> forwards a request and which headers preserve the original host and client information.</li>
+            <li>How an <code>upstream</code> group load-balances across replicas and fails over when one goes down.</li>
+            <li>How gzip compression and cache headers reduce bytes and round trips without breaking caches.</li>
+            <li>How to read nginx logs, test a configuration, and reload gracefully without dropping requests.</li>
+          </ul>
+        </section>
+
+        <section id="example">
+          <h2>The Example</h2>
+          <p>The script below is the whole lab. It writes five files into <code>./nginx-lab</code> and starts them with Docker Compose. Read it top to bottom: Compose first, then the nginx configuration, the backend, and the static site.</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">Terminal · setup and run</span></div>
+  <pre><code class="language-bash"># Save the code below as nginx_lab.sh, then start the lab:
+bash nginx_lab.sh
+</code></pre>
+</div>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh · complete self-contained example (219 lines)</span></div>
+  <pre><code class="language-bash">#!/usr/bin/env bash
+# Creates ./nginx-lab and starts it with Docker Compose.
+set -euo pipefail
+
+LAB_DIR="${1:-nginx-lab}"
+mkdir -p "$LAB_DIR/nginx" "$LAB_DIR/site/assets" "$LAB_DIR/backend"
+cd "$LAB_DIR"
+
+# 1. Compose: one public nginx service + two private backend replicas.
+cat &gt; compose.yaml &lt;&lt;'YAML'
+services:
+  nginx:
+    image: nginx:1.30.9-alpine
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./site:/usr/share/nginx/html:ro
+    depends_on:
+      - backend-a
+      - backend-b
+
+  backend-a:
+    image: python:3.14.6-alpine
+    command: ["python", "/app/app.py"]
+    environment:
+      INSTANCE: backend-a
+    volumes:
+      - ./backend/app.py:/app/app.py:ro
+
+  backend-b:
+    image: python:3.14.6-alpine
+    command: ["python", "/app/app.py"]
+    environment:
+      INSTANCE: backend-b
+    volumes:
+      - ./backend/app.py:/app/app.py:ro
+YAML
+
+# 2. nginx config: static site under /, JSON API proxied to the upstream.
+cat &gt; nginx/nginx.conf &lt;&lt;'NGINX'
+worker_processes 1;  # One worker makes round-robin easy to observe; production usually uses auto.
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+    sendfile      on;
+
+    # One log line per request, including which upstream handled it.
+    log_format lab '$remote_addr "$request" $status '
+                   'upstream=$upstream_addr upstream_status=$upstream_status '
+                   'time=$request_time';
+    access_log /var/log/nginx/access.log lab;
+    error_log  /var/log/nginx/error.log warn;
+
+    # Compress text responses when the client sends Accept-Encoding: gzip.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_types text/css application/json;
+
+    # Two backends: round-robin is nginx's default balancing method.
+    upstream app_backend {
+        server backend-a:8000;
+        server backend-b:8000;
+        keepalive 16;
+    }
+
+    server {
+        listen 80;
+        server_name localhost;
+
+        root  /usr/share/nginx/html;
+        index index.html;
+
+        # Exact match: checked before any prefix or regex location.
+        location = /healthz {
+            access_log off;
+            default_type text/plain;
+            return 200 "ok\n";
+        }
+
+        # Longest prefix wins: /assets/... is static and cacheable.
+        location /assets/ {
+            expires 1h;
+            try_files $uri =404;
+        }
+
+        # Requests under /api/ are forwarded to the upstream group.
+        location /api/ {
+            proxy_pass http://app_backend;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_connect_timeout 2s;
+            proxy_read_timeout 5s;
+            add_header X-Upstream $upstream_addr always;
+        }
+
+        # Fallback: serve the matching file, a directory index, or 404.
+        location / {
+            try_files $uri $uri/ =404;
+        }
+    }
+}
+NGINX
+
+# 3. Backend: stdlib HTTP server, one process per replica.
+cat &gt; backend/app.py &lt;&lt;'PY'
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+INSTANCE = os.environ.get("INSTANCE", "unknown")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path != "/api/info":
+            self.send_error(404, "only /api/info exists")
+            return
+
+        body = json.dumps(
+            {
+                "instance": INSTANCE,
+                "path_seen_by_backend": self.path,
+                "host_header": self.headers.get("Host"),
+                "x_real_ip": self.headers.get("X-Real-IP"),
+                "x_forwarded_for": self.headers.get("X-Forwarded-For"),
+            }
+        ).encode()
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+print(f"{INSTANCE} listening on :8000", flush=True)
+ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()
+PY
+
+# 4. Static site: a page plus one CSS file.
+cat &gt; site/index.html &lt;&lt;'HTML'
+&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+  &lt;head&gt;
+    &lt;meta charset="utf-8" /&gt;
+    &lt;title&gt;nginx lab&lt;/title&gt;
+    &lt;link rel="stylesheet" href="/assets/theme.css" /&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;h1&gt;nginx lab is running&lt;/h1&gt;
+    &lt;p&gt;This page is a static file served by nginx.&lt;/p&gt;
+    &lt;button id="call"&gt;Call /api/info&lt;/button&gt;
+    &lt;ol id="results"&gt;&lt;/ol&gt;
+    &lt;script&gt;
+      const list = document.querySelector("#results");
+      document.querySelector("#call").addEventListener("click", async () =&gt; {
+        const res = await fetch("/api/info");
+        const data = await res.json();
+        const item = document.createElement("li");
+        item.textContent = `${data.instance} | path=${data.path_seen_by_backend} | X-Real-IP=${data.x_real_ip}`;
+        list.append(item);
+      });
+    &lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;
+HTML
+
+cat &gt; site/assets/theme.css &lt;&lt;'CSS'
+:root { color-scheme: light dark; }
+body {
+  font-family: system-ui, sans-serif;
+  max-width: 42rem;
+  margin: 3rem auto;
+  padding: 0 1rem;
+  line-height: 1.5;
+}
+button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+li { margin: 0.4rem 0; font-family: ui-monospace, monospace; }
+CSS
+
+# 5. Start the stack and wait until nginx answers inside its container.
+docker compose up -d
+
+for _ in $(seq 1 30); do
+  if docker compose exec -T nginx wget -q -O - http://127.0.0.1/healthz &gt;/dev/null 2&gt;&amp;1; then
+    break
+  fi
+  sleep 1
+done
+
+docker compose exec -T nginx wget -q -O - http://127.0.0.1/healthz &gt;/dev/null
+
+cat &lt;&lt;'MSG'
+
+Lab is up. Open http://localhost:8080 in a browser, or try:
+  curl -s http://localhost:8080/api/info
+  curl -sI http://localhost:8080/assets/theme.css
+  docker compose logs --tail=20 nginx
+  docker compose stop backend-a &amp;&amp; curl -s http://localhost:8080/api/info
+  docker compose start backend-a
+  docker compose down
+MSG
+</code></pre>
+</div>
+          <p>It generates this small project on disk:</p>
+          <ul>
+            <li><code>compose.yaml</code> — three services, one published port, two read-only mounts.</li>
+            <li><code>nginx/nginx.conf</code> — the complete main nginx configuration, mounted over the image's default.</li>
+            <li><code>backend/app.py</code> — a standard-library HTTP server; one container per replica.</li>
+            <li><code>site/index.html</code> and <code>site/assets/theme.css</code> — the static files served by nginx and mounted read-only into the nginx container.</li>
+          </ul>
+          <p>The rest of this tutorial walks through the script from top to bottom. Snippets are quoted from the script and labelled with their line numbers so you can map each idea back to the full example.</p>
+        </section>
+
+        <section id="topology">
+          <h2>1. Ports, DNS, and Docker networking</h2>
+          <p>Why it matters: nginx configuration only makes sense once you know which machine, port, and hostname each directive refers to. This lab puts everything except the browser inside a private Docker network.</p>
+
+          <figure class="diagram">
+            <div class="svg-scroll">
+              <svg viewBox="0 0 880 360" role="img" aria-labelledby="topoTitle topoDesc" xmlns="http://www.w3.org/2000/svg">
+                <title id="topoTitle">Lab network topology</title>
+                <desc id="topoDesc">A browser or curl on the host reaches 127.0.0.1 port 8080, published to port 80 of the nginx container. Inside the private Docker Compose network, nginx sends API requests to backend-a or backend-b on port 8000.</desc>
+                <defs>
+                  <marker id="topoArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/>
+                  </marker>
+                </defs>
+                <rect class="zone" x="14" y="100" width="196" height="160" rx="12"/>
+                <text class="svg-title" x="30" y="128">Your machine</text>
+                <rect class="box-accent" x="34" y="150" width="156" height="76" rx="9"/>
+                <text class="svg-title" x="112" y="181" text-anchor="middle">Browser / curl</text>
+                <text class="svg-sub" x="112" y="201" text-anchor="middle">localhost:8080</text>
+                <line class="line" x1="214" y1="188" x2="286" y2="188" marker-end="url(#topoArrow)"/>
+                <text class="svg-lbl" x="250" y="160" text-anchor="middle">publish</text>
+                <text class="svg-lbl" x="250" y="176" text-anchor="middle">8080 → 80</text>
+                <rect class="zone" x="292" y="44" width="574" height="276" rx="12"/>
+                <text class="svg-title" x="308" y="70">Docker Compose network (private)</text>
+                <rect class="box-accent" x="316" y="110" width="186" height="144" rx="10"/>
+                <text class="svg-title" x="409" y="143" text-anchor="middle">nginx (container)</text>
+                <text class="svg-sub" x="409" y="165" text-anchor="middle">listens on :80</text>
+                <text class="svg-sub" x="409" y="185" text-anchor="middle">static files</text>
+                <text class="svg-sub" x="409" y="203" text-anchor="middle">+ /api/ proxy</text>
+                <line class="line" x1="502" y1="158" x2="616" y2="124" marker-end="url(#topoArrow)"/>
+                <line class="line" x1="502" y1="204" x2="616" y2="239" marker-end="url(#topoArrow)"/>
+                <text class="svg-lbl" x="558" y="179" text-anchor="middle">upstream</text>
+                <text class="svg-lbl" x="558" y="195" text-anchor="middle">app_backend</text>
+                <rect class="box" x="620" y="86" width="218" height="74" rx="10"/>
+                <text class="svg-title" x="729" y="118" text-anchor="middle">backend-a :8000</text>
+                <text class="svg-sub" x="729" y="139" text-anchor="middle">no host port published</text>
+                <rect class="box" x="620" y="202" width="218" height="74" rx="10"/>
+                <text class="svg-title" x="729" y="234" text-anchor="middle">backend-b :8000</text>
+                <text class="svg-sub" x="729" y="255" text-anchor="middle">no host port published</text>
+              </svg>
+            </div>
+            <figcaption>Only <code>127.0.0.1:8080</code> is published to your machine. Inside the private Compose network, nginx reaches the backends by service name on port 8000; the backends publish no ports of their own.</figcaption>
+          </figure>
+
+          <p>The nginx service publishes exactly one port and mounts the configuration and site read-only:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:12-21 · compose.yaml</span></div>
+  <pre><code class="language-yaml">  nginx:
+    image: nginx:1.30.9-alpine
+    ports:
+<mark>      - "127.0.0.1:8080:80"</mark>
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./site:/usr/share/nginx/html:ro
+    depends_on:
+      - backend-a
+      - backend-b
+</code></pre>
+</div>
+          <p>Each backend is another service on the same network. Notice that it has no <code>ports:</code> entry:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:23-29 · compose.yaml</span></div>
+  <pre><code class="language-yaml"><mark>  backend-a:</mark>
+    image: python:3.14.6-alpine
+    command: ["python", "/app/app.py"]
+    environment:
+      INSTANCE: backend-a
+    volumes:
+      - ./backend/app.py:/app/app.py:ro
+</code></pre>
+</div>
+
+          <ul>
+            <li><strong>Port mapping.</strong> <code>"127.0.0.1:8080:80"</code> has three parts: the host IP to bind (<code>127.0.0.1</code>, your loopback interface), the host port (<code>8080</code>), and the container port (<code>80</code>). Your browser connects to <code>localhost:8080</code>; Docker forwards that connection to port <code>80</code> inside the nginx container, where <code>listen 80;</code> is waiting. <code>localhost</code> is resolved locally by your operating system's hosts file to the loopback address; no public DNS is involved. Binding to <code>127.0.0.1</code> rather than <code>0.0.0.0</code> means other machines on your network cannot reach the lab.</li>
+            <li><strong>Docker DNS.</strong> Compose creates a private bridge network and an embedded DNS server. Service names such as <code>backend-a</code> and <code>backend-b</code> resolve only inside that network, so nginx can use them as hostnames in its configuration. Your browser never resolves those names; it only knows <code>localhost:8080</code>. The backends have no published ports, so they are reachable only through nginx (or from another container on the same network).</li>
+            <li><strong><code>localhost</code> inside a container means that container.</strong> If nginx used <code>proxy_pass http://localhost:8000;</code>, it would try to connect to port 8000 of the nginx container itself, not to a backend. That is why the upstream uses <code>backend-a:8000</code> and <code>backend-b:8000</code>.</li>
+            <li><strong>Bind mounts.</strong> The two <code>volumes:</code> entries mount host files into the container read-only (<code>:ro</code>). <code>./nginx/nginx.conf</code> replaces <code>/etc/nginx/nginx.conf</code>, and <code>./site</code> becomes <code>/usr/share/nginx/html</code>. Changes you make to those host files are visible inside the container.</li>
+          </ul>
+        </section>
+
+        <section id="config">
+          <h2>2. nginx's process model and configuration structure</h2>
+          <p>Why it matters: nginx is configured, not programmed. The same binary acts as a static file server, reverse proxy, or load balancer depending on how its configuration blocks are nested.</p>
+
+          <figure class="diagram">
+            <div class="svg-scroll">
+              <svg viewBox="0 0 840 340" role="img" aria-labelledby="cfgTitle cfgDesc" xmlns="http://www.w3.org/2000/svg">
+                <title id="cfgTitle">nginx configuration contexts</title>
+                <desc id="cfgDesc">The main context contains the events and http blocks. Inside http are an upstream block and a server block. Inside server are four location blocks for /healthz, /assets/, /api/, and /.</desc>
+                <path class="line" d="M118 162 H138 V56 H160"/>
+                <path class="line" d="M118 162 H160"/>
+                <rect class="box-accent" x="14" y="140" width="104" height="44" rx="9"/>
+                <text class="svg-title" x="66" y="167" text-anchor="middle">main</text>
+                <rect class="box" x="160" y="34" width="420" height="44" rx="9"/>
+                <text class="svg-title" x="176" y="61">events</text>
+                <text class="svg-sub" x="252" y="61">{ worker_connections 1024; }</text>
+                <rect class="zone" x="160" y="100" width="660" height="224" rx="10"/>
+                <text class="svg-title" x="178" y="127">http</text>
+                <rect class="box" x="188" y="146" width="250" height="48" rx="8"/>
+                <text class="svg-sub" x="204" y="175">upstream app_backend { ... }</text>
+                <rect class="box" x="466" y="138" width="338" height="172" rx="10"/>
+                <text class="svg-title" x="482" y="164">server</text>
+                <text class="svg-sub" x="548" y="164">{ listen 80; ... }</text>
+                <rect class="box-soft" x="484" y="180" width="302" height="24" rx="6"/>
+                <text class="svg-text" x="496" y="196">location = /healthz</text>
+                <rect class="box-soft" x="484" y="210" width="302" height="24" rx="6"/>
+                <text class="svg-text" x="496" y="226">location /assets/</text>
+                <rect class="box-soft" x="484" y="240" width="302" height="24" rx="6"/>
+                <text class="svg-text" x="496" y="256">location /api/</text>
+                <rect class="box-soft" x="484" y="270" width="302" height="24" rx="6"/>
+                <text class="svg-text" x="496" y="286">location /</text>
+              </svg>
+            </div>
+            <figcaption>A block directive opens a context. Here, <code>main</code> holds <code>events</code> and <code>http</code>; <code>http</code> holds the <code>upstream</code> and <code>server</code>; <code>server</code> holds the four <code>location</code> blocks.</figcaption>
+          </figure>
+
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:42-51 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx"><mark>worker_processes 1;  # One worker makes round-robin easy to observe; production usually uses auto.</mark>
+
+<mark>events {</mark>
+    worker_connections 1024;
+}
+
+<mark>http {</mark>
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+    sendfile      on;
+</code></pre>
+</div>
+
+          <ul>
+            <li><strong>Master and workers.</strong> One master process reads and validates the configuration, binds ports, and manages worker processes. Workers accept connections and use an event-driven loop, so a small number of workers can serve many concurrent connections without one thread per connection. <code>worker_connections 1024;</code> caps simultaneous connections per worker. Production configurations normally use <code>worker_processes auto;</code> so there is roughly one worker per CPU core; this lab pins <code>worker_processes 1;</code> so the round-robin order in section 6 is easy to see.</li>
+            <li><strong>Two kinds of directive.</strong> A simple directive is a name, optional arguments, and a semicolon: <code>sendfile on;</code>. A block directive uses braces instead of a semicolon and opens a context that contains more directives: <code>http { ... }</code>. A <code>#</code> starts a comment that runs to the end of the line. A missing semicolon or brace is the most common configuration error, and <code>nginx -t</code> reports the file and line.</li>
+            <li><strong>Contexts are not interchangeable.</strong> <code>main</code> is the outermost context. <code>events</code> and <code>http</code> sit directly inside <code>main</code>; <code>worker_processes</code> is only valid in <code>main</code>. <code>upstream</code> and <code>server</code> are valid inside <code>http</code>; <code>location</code> is valid inside <code>server</code> (and inside another <code>location</code>). <code>proxy_pass</code> is valid in <code>location</code> and a few other limited contexts, but not in <code>http</code>. Putting a directive in the wrong place produces an "is not allowed here" error from <code>nginx -t</code>.</li>
+            <li><strong>One <code>http</code>, many <code>server</code>s.</strong> The <code>http</code> block holds HTTP-wide settings such as MIME types, logging, gzip, and upstream pools, plus one or more <code>server</code> blocks. <code>include</code> splices another file into the configuration at that point; the official image's default main file uses <code>include /etc/nginx/conf.d/*.conf;</code>. This lab mounts a complete replacement for the main file, so our <code>include</code> is limited to the MIME type map.</li>
+          </ul>
+        </section>
+
+        <section id="locations">
+          <h2>3. Virtual servers and location matching</h2>
+          <p>Why it matters: a <code>server</code> block decides which host and port get a request; <code>location</code> blocks decide which code or file inside that server handles the URI. Getting this dispatch order right is the difference between a working config and a mysterious 404 or wrong app.</p>
+
+          <p>The server listens on port 80 inside the container and names itself <code>localhost</code>:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:73-78 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx">    server {
+<mark>        listen 80;</mark>
+<mark>        server_name localhost;</mark>
+
+        root  /usr/share/nginx/html;
+        index index.html;
+</code></pre>
+</div>
+          <p>Each <code>location</code> then claims a different shape of URI. The exact-match health route is handled directly by nginx:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:81-85 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx"><mark>        location = /healthz {</mark>
+            access_log off;
+            default_type text/plain;
+            return 200 "ok\n";
+        }
+</code></pre>
+</div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Request path</th>
+                  <th>Winning location</th>
+                  <th>Why</th>
+                  <th>What happens</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>/healthz</code></td>
+                  <td><code>location = /healthz</code></td>
+                  <td>Exact <code>=</code> match wins immediately.</td>
+                  <td>nginx returns <code>200</code> with body <code>ok</code>; no file or backend is touched.</td>
+                </tr>
+                <tr>
+                  <td><code>/assets/theme.css</code></td>
+                  <td><code>location /assets/</code></td>
+                  <td>Longest matching prefix (beats <code>/</code>).</td>
+                  <td>The CSS file is served from disk with cache headers.</td>
+                </tr>
+                <tr>
+                  <td><code>/api/info</code></td>
+                  <td><code>location /api/</code></td>
+                  <td>Longest matching prefix (beats <code>/</code>).</td>
+                  <td>The request is proxied to the <code>app_backend</code> upstream.</td>
+                </tr>
+                <tr>
+                  <td><code>/</code></td>
+                  <td><code>location /</code></td>
+                  <td>Only the shortest prefix matches.</td>
+                  <td><code>try_files</code> resolves the directory; <code>index</code> supplies <code>index.html</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>/nope</code></td>
+                  <td><code>location /</code></td>
+                  <td>Still the longest matching prefix.</td>
+                  <td><code>try_files</code> finds no file and no directory, so nginx returns <code>404</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ul>
+            <li><strong><code>listen</code> and <code>server_name</code>.</strong> <code>listen 80;</code> is the port inside the nginx container; Compose maps host <code>8080</code> to it. <code>server_name localhost;</code> compares the request's <code>Host</code> header. Because this lab has only one <code>server</code> block on port 80, it is also the default server: it answers even if you request <code>http://127.0.0.1:8080</code>, where the Host header is <code>127.0.0.1:8080</code>. With several <code>server</code> blocks on the same port, nginx uses <code>server_name</code> to pick one, which is how name-based virtual hosting works.</li>
+            <li><strong>Matching order.</strong> nginx first checks all prefix locations (those without <code>=</code> or <code>~</code>) and remembers the longest match. It then checks regular-expression locations (<code>~</code> for case-sensitive, <code>~*</code> for case-insensitive) in the order they appear in the file; the first matching regex replaces the remembered prefix. If no regex matches, the remembered longest prefix is used. The modifiers <code>=</code> (exact, stops immediately) and <code>^~</code> (prefix, but skip regex checks) override that flow. This lab uses only <code>=</code> and plain prefixes, so the longest prefix always wins among the plain prefixes.</li>
+            <li><strong>Trailing slashes matter.</strong> <code>location /api/</code> matches <code>/api/info</code> but not <code>/api</code> (no trailing slash). Conversely, <code>location /api</code> would also match <code>/apix</code>. For a path prefix, include the slash.</li>
+            <li><strong>Direct responses are cheap.</strong> The health route uses <code>return 200 "ok\n";</code>, so nginx builds the response itself without disk I/O or an upstream round trip. <code>access_log off;</code> keeps frequent health probes out of the access log. Load balancers and orchestrators commonly check a route like this.</li>
+          </ul>
+        </section>
+
+        <section id="static">
+          <h2>4. Serving static files</h2>
+          <p>Why it matters: before nginx proxies anything, it is a fast static file server. Static files are also the clearest way to see how <code>root</code>, <code>index</code>, and <code>try_files</code> map a URI to disk.</p>
+
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:49-51 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx"><mark>    include       /etc/nginx/mime.types;</mark>
+    default_type  application/octet-stream;
+<mark>    sendfile      on;</mark>
+</code></pre>
+</div>
+
+          <p>The <code>/assets/</code> prefix selects a small static directory with an expiry. <code>try_files</code> turns a missing file into a 404:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:87-91 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx">        # Longest prefix wins: /assets/... is static and cacheable.
+        location /assets/ {
+            expires 1h;
+<mark>            try_files $uri =404;</mark>
+        }
+</code></pre>
+</div>
+
+          <p>The root location handles everything else, including the home page:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:107-110 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx">        # Fallback: serve the matching file, a directory index, or 404.
+        location / {
+<mark>            try_files $uri $uri/ =404;</mark>
+        }
+</code></pre>
+</div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Request URI</th>
+                  <th>File path inside the container</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>/</code></td>
+                  <td><code>/usr/share/nginx/html/</code> (directory)</td>
+                  <td><code>try_files</code> matches <code>$uri/</code>; <code>index</code> serves <code>index.html</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>/index.html</code></td>
+                  <td><code>/usr/share/nginx/html/index.html</code></td>
+                  <td><code>try_files</code> matches <code>$uri</code> directly.</td>
+                </tr>
+                <tr>
+                  <td><code>/assets/theme.css</code></td>
+                  <td><code>/usr/share/nginx/html/assets/theme.css</code></td>
+                  <td>Matched by <code>location /assets/</code>; served with cache headers.</td>
+                </tr>
+                <tr>
+                  <td><code>/assets/missing.css</code></td>
+                  <td>no such file</td>
+                  <td><code>try_files $uri =404;</code> returns <code>404</code>.</td>
+                </tr>
+                <tr>
+                  <td><code>/nope</code></td>
+                  <td>no such file or directory</td>
+                  <td>Root location's <code>try_files $uri $uri/ =404;</code> returns <code>404</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ul>
+            <li><strong><code>root</code> is a prefix, not a directory listing.</strong> nginx appends the request URI to the value of <code>root</code>. With <code>root /usr/share/nginx/html;</code>, the URI <code>/assets/theme.css</code> maps to <code>/usr/share/nginx/html/assets/theme.css</code>. Because Compose mounts <code>./site</code> at <code>/usr/share/nginx/html</code>, that is the host file <code>nginx-lab/site/assets/theme.css</code>. <code>alias</code> is the alternative: it replaces the matched location prefix instead of appending to it, which is easy to mix up with <code>root</code>.</li>
+            <li><strong><code>index</code> and <code>try_files</code>.</strong> <code>$uri</code> is the normalized request path without the query string. <code>try_files $uri $uri/ =404;</code> checks, in order: the exact file, the path as a directory, then returns <code>404</code>. For <code>/</code>, the first check fails, <code>$uri/</code> matches the directory, and <code>index index.html;</code> serves the home page. For <code>/assets/</code>, the simpler <code>try_files $uri =404;</code> skips the directory check, so a typo in a stylesheet URL is a clean 404 rather than a directory listing (autoindex is off by default).</li>
+            <li><strong>MIME types and <code>sendfile</code>.</strong> <code>include /etc/nginx/mime.types;</code> loads nginx's extension-to-MIME-type table, so <code>.css</code> becomes <code>text/css</code> and <code>.html</code> becomes <code>text/html</code>; <code>default_type application/octet-stream;</code> is the fallback for unknown extensions. Without the map, a CSS file might go out as <code>application/octet-stream</code>, and browsers can refuse to apply it under strict MIME checking. <code>sendfile on;</code> lets the kernel copy file data without an extra trip through user space, which is efficient for static files.</li>
+            <li><strong>Static edits need no reload.</strong> nginx opens the file from disk per request (and uses <code>ETag</code> / <code>Last-Modified</code> for conditional requests). Edit <code>site/index.html</code> or <code>site/assets/theme.css</code> on the host, refresh the browser, and the change appears. nginx configuration changes are different: they require a reload.</li>
+          </ul>
+
+          <div class="callout warn">
+            <strong>Single-page apps:</strong> <code>try_files $uri $uri/ /index.html;</code> is a common SPA fallback, but apply it only to frontend routes. If you put it on <code>/</code> without excluding <code>/api/</code> and <code>/assets/</code>, a missing script or bad API path can return the HTML page with status <code>200</code> instead of a useful <code>404</code>.
+          </div>
+        </section>
+
+        <section id="proxy">
+          <h2>5. Reverse proxying to an application</h2>
+          <p>Why it matters: most nginx deployments sit in front of an application. <code>proxy_pass</code> is where nginx stops answering itself and relays the request, so the details of URIs and headers decide what your application actually receives.</p>
+
+          <figure class="diagram">
+            <div class="svg-scroll">
+              <svg viewBox="0 0 840 340" role="img" aria-labelledby="proxyTitle proxyDesc" xmlns="http://www.w3.org/2000/svg">
+                <title id="proxyTitle">Reverse proxy request flow</title>
+                <desc id="proxyDesc">A client sends GET /api/info with Host localhost:8080 to nginx. nginx forwards it to an upstream backend with rewritten headers. The backend returns JSON with Cache-Control no-store. nginx returns the JSON to the client and adds the X-Upstream header.</desc>
+                <defs>
+                  <marker id="proxyArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/>
+                  </marker>
+                </defs>
+                <rect class="box-accent" x="30" y="20" width="150" height="44" rx="9"/>
+                <text class="svg-title" x="105" y="47" text-anchor="middle">Client</text>
+                <rect class="box-accent" x="345" y="20" width="150" height="44" rx="9"/>
+                <text class="svg-title" x="420" y="47" text-anchor="middle">nginx</text>
+                <rect class="box" x="660" y="20" width="150" height="44" rx="9"/>
+                <text class="svg-title" x="735" y="47" text-anchor="middle">Backend</text>
+                <line class="line dash" x1="105" y1="64" x2="105" y2="312"/>
+                <line class="line dash" x1="420" y1="64" x2="420" y2="312"/>
+                <line class="line dash" x1="735" y1="64" x2="735" y2="312"/>
+                <line class="line" x1="107" y1="104" x2="416" y2="104" marker-end="url(#proxyArrow)"/>
+                <text class="svg-lbl" x="262" y="94" text-anchor="middle">1  GET /api/info · Host: localhost:8080</text>
+                <line class="line" x1="422" y1="158" x2="731" y2="158" marker-end="url(#proxyArrow)"/>
+                <text class="svg-lbl" x="577" y="148" text-anchor="middle">2  proxy_pass → upstream + rewritten headers</text>
+                <line class="line" x1="733" y1="216" x2="424" y2="216" marker-end="url(#proxyArrow)"/>
+                <text class="svg-lbl" x="578" y="206" text-anchor="middle">3  200 JSON · Cache-Control: no-store</text>
+                <line class="line" x1="418" y1="274" x2="109" y2="274" marker-end="url(#proxyArrow)"/>
+                <text class="svg-lbl" x="263" y="264" text-anchor="middle">4  200 JSON + X-Upstream: &lt;backend addr&gt;</text>
+              </svg>
+            </div>
+            <figcaption>nginx is the only party that talks to both sides: it rewrites request headers on the way in and adds a debugging header on the way out. In this lab, the backend sees <code>Host: localhost</code> and the forwarded client headers.</figcaption>
+          </figure>
+
+          <p>The whole proxy configuration is one location block:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:94-105 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx">        location /api/ {
+<mark>            proxy_pass http://app_backend;</mark>
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+<mark>            proxy_set_header Host $host;</mark>
+            proxy_set_header X-Real-IP $remote_addr;
+<mark>            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;</mark>
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_connect_timeout 2s;
+            proxy_read_timeout 5s;
+<mark>            add_header X-Upstream $upstream_addr always;</mark>
+        }
+</code></pre>
+</div>
+
+          <p>The lab backend reports what it received so you can see the effect of those headers (and of the URI rules):</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:131-139 · backend/app.py</span></div>
+  <pre><code class="language-python">        body = json.dumps(
+            {
+                "instance": INSTANCE,
+<mark>                "path_seen_by_backend": self.path,</mark>
+<mark>                "host_header": self.headers.get("Host"),</mark>
+<mark>                "x_real_ip": self.headers.get("X-Real-IP"),</mark>
+<mark>                "x_forwarded_for": self.headers.get("X-Forwarded-For"),</mark>
+            }
+        ).encode()
+</code></pre>
+</div>
+
+          <ul>
+            <li><strong><code>proxy_pass</code> and URIs.</strong> The upstream name <code>http://app_backend</code> has no URI part after the host, so nginx forwards the original request URI unchanged: <code>/api/info</code> stays <code>/api/info</code>, and query strings are preserved. If you add a URI to <code>proxy_pass</code>, nginx replaces the part of the request URI that matched the location:</li>
+          </ul>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Directive inside <code>location /api/</code></th>
+                  <th>Upstream sees for <code>/api/info</code></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>proxy_pass http://app_backend;</code></td>
+                  <td><code>/api/info</code> (this lab)</td>
+                </tr>
+                <tr>
+                  <td><code>proxy_pass http://app_backend/;</code></td>
+                  <td><code>/info</code> (the matched <code>/api/</code> prefix is replaced by <code>/</code>)</td>
+                </tr>
+                <tr>
+                  <td><code>proxy_pass http://app_backend/v1/;</code></td>
+                  <td><code>/v1/info</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ul>
+            <li><strong>Forwarded headers.</strong> By default nginx sets <code>Host</code> to the upstream name (<code>app_backend</code>) and does not add client-address headers. The lab sets these explicitly so the application sees the original request context:
+              <ul>
+                <li><code>Host $host;</code> forwards the original hostname without the port (<code>localhost</code>), so the app can build correct absolute URLs. If the app needs the port too, use <code>$http_host</code> instead.</li>
+                <li><code>X-Real-IP $remote_addr;</code> sends the address of the immediate peer that connected to nginx. Because Docker publishes port 8080 through its bridge, this is usually the Docker gateway address rather than your browser's LAN address.</li>
+                <li><code>X-Forwarded-For $proxy_add_x_forwarded_for;</code> appends <code>$remote_addr</code> to any existing <code>X-Forwarded-For</code> header, producing a chain that an application can inspect. Only trust these headers when they come from a proxy you control; a direct client can send anything.</li>
+                <li><code>X-Forwarded-Proto $scheme;</code> tells the app whether the client used <code>http</code> or <code>https</code>. This becomes essential when nginx terminates TLS and forwards plain HTTP to the app.</li>
+              </ul>
+            </li>
+            <li><strong>Keepalive to upstreams.</strong> <code>proxy_http_version 1.1;</code> and <code>proxy_set_header Connection "";</code> work with <code>keepalive 16;</code> in the upstream block so nginx can reuse idle connections to the backends. On nginx 1.30.9, HTTP/1.1, an empty <code>Connection</code> header, and upstream keepalive (default 32 idle connections per worker) are already the defaults; the explicit lines set a smaller 16-connection cache and make the intent portable to older nginx versions, where keepalive required them.</li>
+            <li><strong>Timeouts.</strong> <code>proxy_connect_timeout 2s;</code> bounds how long nginx waits to establish the TCP connection to a backend. <code>proxy_read_timeout 5s;</code> bounds the wait for data between successive reads from the backend; if the backend goes silent longer than that, nginx returns <code>504 Gateway Timeout</code> (unless it can retry another upstream server).</li>
+            <li><strong>A debugging header.</strong> <code>add_header X-Upstream $upstream_addr always;</code> exposes which upstream address(es) handled the request. On a failover retry, <code>$upstream_addr</code> lists every attempt in order, separated by commas, and <code>always</code> keeps the header even on error responses. Remove it or restrict access in production: it leaks private container addresses.</li>
+          </ul>
+        </section>
+
+        <section id="upstream">
+          <h2>6. Upstreams, load balancing, and failover</h2>
+          <p>Why it matters: an <code>upstream</code> turns one <code>proxy_pass</code> target into a pool. You get horizontal scaling and resilience without changing the location block that applications use.</p>
+
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:66-71 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx">    # Two backends: round-robin is nginx's default balancing method.
+    upstream app_backend {
+<mark>        server backend-a:8000;</mark>
+<mark>        server backend-b:8000;</mark>
+<mark>        keepalive 16;</mark>
+    }
+</code></pre>
+</div>
+
+          <figure class="diagram">
+            <div class="svg-scroll">
+              <svg viewBox="0 0 840 300" role="img" aria-labelledby="rrTitle rrDesc" xmlns="http://www.w3.org/2000/svg">
+                <title id="rrTitle">Round-robin load balancing</title>
+                <desc id="rrDesc">nginx with one worker sends requests 1, 3, and 5 to backend-a and requests 2, 4, and 6 to backend-b. If a connect attempt fails, nginx retries the other server.</desc>
+                <defs>
+                  <marker id="rrArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/>
+                  </marker>
+                </defs>
+                <line class="line" x1="196" y1="124" x2="416" y2="82" marker-end="url(#rrArrow)"/>
+                <line class="line" x1="196" y1="178" x2="416" y2="222" marker-end="url(#rrArrow)"/>
+                <text class="svg-lbl" x="306" y="92" text-anchor="middle">1, 3, 5</text>
+                <text class="svg-lbl" x="306" y="190" text-anchor="middle">2, 4, 6</text>
+                <rect class="box-accent" x="24" y="88" width="170" height="124" rx="12"/>
+                <text class="svg-title" x="109" y="124" text-anchor="middle">nginx</text>
+                <text class="svg-sub" x="109" y="148" text-anchor="middle">1 worker</text>
+                <text class="svg-sub" x="109" y="168" text-anchor="middle">round-robin</text>
+                <rect class="box" x="420" y="38" width="226" height="80" rx="10"/>
+                <text class="svg-title" x="533" y="72" text-anchor="middle">backend-a :8000</text>
+                <text class="svg-sub" x="533" y="94" text-anchor="middle">requests 1, 3, 5</text>
+                <rect class="box" x="420" y="182" width="226" height="80" rx="10"/>
+                <text class="svg-title" x="533" y="216" text-anchor="middle">backend-b :8000</text>
+                <text class="svg-sub" x="533" y="238" text-anchor="middle">requests 2, 4, 6</text>
+                <text class="svg-sub" x="533" y="286" text-anchor="middle">a connect error retries the other server</text>
+              </svg>
+            </div>
+            <figcaption>With one worker and two equal-weight servers, requests alternate. With <code>worker_processes auto</code>, each worker keeps its own round-robin state, so the exact order varies even though the share stays roughly even.</figcaption>
+          </figure>
+
+          <ul>
+            <li><strong>The upstream pool.</strong> <code>upstream app_backend { ... }</code> defines a named group in the <code>http</code> context. <code>proxy_pass http://app_backend;</code> refers to that group, not to a DNS hostname. nginx resolves <code>backend-a</code> and <code>backend-b</code> once, when it loads its configuration. With no balancing directive, nginx uses weighted round-robin; equal weights make it alternate <code>backend-a</code>, <code>backend-b</code>. Because the lab has one worker, your curls alternate in that exact order. With several workers, each worker starts its own rotation, so the first few requests can all land on the same backend; over many requests the split stays approximately even.</li>
+            <li><strong><code>keepalive 16;</code>.</strong> This caches up to 16 idle connections to upstream servers per worker, so repeated requests can reuse TCP connections instead of reconnecting. It is an idle-cache size, not a limit on concurrent requests or total connections; size it so backends are not overwhelmed by idle sockets.</li>
+            <li><strong>Failover is on by default.</strong> <code>proxy_next_upstream</code> defaults to <code>error timeout</code>, so a connection error or timeout while talking to one upstream server is retried on the next server in the group. Each upstream server also has default <code>max_fails=1</code> and <code>fail_timeout=10s</code>: one failed attempt marks that server unavailable for 10 seconds, after which nginx tries it again. Run the failover experiment from <a href="#how-to-use">How to Use</a>: after stopping <code>backend-a</code>, a request that picks it fails and retries <code>backend-b</code>, so the client still gets <code>200</code> from <code>backend-b</code>. The <code>X-Upstream</code> header then shows both addresses, and the access log records <code>upstream_status=502, 200</code>. Later requests go straight to <code>backend-b</code> until <code>backend-a</code> is eligible again. If every server in the group fails, the client receives the error (typically <code>502</code> or <code>504</code>).</li>
+            <li><strong>Other balancing choices.</strong> Add parameters or a directive inside <code>upstream</code>: <code>server backend-a:8000 weight=2;</code> gives a server a larger share; <code>least_conn;</code> prefers the server with the fewest active connections; <code>ip_hash;</code> maps the same client IP to the same server (useful for simple session affinity); <code>hash $request_uri consistent;</code> routes the same URI to the same server (useful for cache affinity); <code>backup</code> marks a standby server; <code>down</code> drains a server manually.</li>
+            <li><strong>DNS is cached at config load.</strong> nginx does not re-resolve upstream hostnames on every request. <code>docker compose stop</code> and <code>start</code> reuse the same container, usually keeping its IP, which is why the failover experiment recovers after <code>fail_timeout</code>. If you remove and recreate a backend container and its IP changes, nginx keeps using the old address until you reload its configuration. Reload after recreating backends, or use the <code>resolve</code> parameter with a <code>resolver</code> and shared-memory <code>zone</code> (available in open-source nginx since 1.27.3) to re-resolve dynamically.</li>
+          </ul>
+        </section>
+
+        <section id="compression">
+          <h2>7. Compression and caching</h2>
+          <p>Why it matters: text responses such as HTML, CSS, and JSON are repetitive and compress well; cache headers let browsers and proxies skip entire requests. Both are one-line wins in nginx, provided they are applied to the right responses.</p>
+
+          <p>Compression is enabled globally in the <code>http</code> context:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:60-64 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx">    # Compress text responses when the client sends Accept-Encoding: gzip.
+<mark>    gzip on;</mark>
+<mark>    gzip_vary on;</mark>
+<mark>    gzip_proxied any;</mark>
+<mark>    gzip_types text/css application/json;</mark>
+</code></pre>
+</div>
+
+          <p>Caching is attached to the static <code>/assets/</code> location:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:88-90 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx">        location /assets/ {
+<mark>            expires 1h;</mark>
+            try_files $uri =404;
+</code></pre>
+</div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Request</th>
+                  <th>Headers to look for</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>curl -sI http://localhost:8080/assets/theme.css</code></td>
+                  <td><code>Content-Type: text/css</code>, <code>Cache-Control: max-age=3600</code>, <code>Expires: ...</code>, <code>Vary: Accept-Encoding</code></td>
+                </tr>
+                <tr>
+                  <td><code>curl -sI -H 'Accept-Encoding: gzip' http://localhost:8080/assets/theme.css</code></td>
+                  <td>Everything above, plus <code>Content-Encoding: gzip</code>; the <code>ETag</code> becomes weak (<code>W/"..."</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>curl -s -D - -H 'Accept-Encoding: gzip' http://localhost:8080/api/info</code></td>
+                  <td>The proxied JSON response also carries <code>Content-Encoding: gzip</code> and <code>Vary: Accept-Encoding</code>; nginx may use chunked transfer encoding because the compressed length is not known in advance.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ul>
+            <li><strong><code>gzip on;</code> and <code>gzip_types</code>.</strong> When a client sends <code>Accept-Encoding: gzip</code>, nginx compresses responses whose MIME type is listed. <code>text/html</code> is always included; <code>gzip_types text/css application/json;</code> adds CSS and JSON. Do not add already-compressed formats such as images, video, or zip files; compressing them wastes CPU for little or no gain. <code>gzip_comp_level</code> defaults to 1, which is deliberately fast; higher levels cost more CPU for diminishing returns.</li>
+            <li><strong><code>gzip_vary on;</code>.</strong> This adds <code>Vary: Accept-Encoding</code> to responses. Shared caches then know that the compressed and uncompressed forms are different variants and will not hand a gzip body to a client that did not ask for one.</li>
+            <li><strong><code>gzip_proxied any;</code>.</strong> By default, nginx does not gzip a response for a request that carries a <code>Via</code> header, which indicates the request already passed through another proxy. <code>gzip_proxied any;</code> removes that restriction, which matters when nginx itself sits behind a CDN or load balancer. In this lab, browser and curl requests have no <code>Via</code> header, so gzip would work either way, but the explicit setting is robust.</li>
+            <li><strong><code>expires 1h;</code>.</strong> This adds <code>Cache-Control: max-age=3600</code> and an <code>Expires</code> header, so a browser can reuse <code>/assets/theme.css</code> for an hour without asking nginx again. nginx still sends <code>ETag</code> and <code>Last-Modified</code> so a cache can revalidate after expiry. This stylesheet's filename is not content-hashed, so one hour is conservative. For fingerprinted assets such as <code>theme.3f9c1a.css</code>, a long lifetime is safe and common: <code>expires 1y;</code> or <code>add_header Cache-Control "public, max-age=31536000, immutable";</code>. Avoid long-lived caching for HTML entry points, which should pick up new asset names.</li>
+            <li><strong>Compression and range requests.</strong> nginx's gzip filter handles normal full responses. Static files also support range requests and conditional requests; don't disable <code>ETag</code> or <code>Last-Modified</code> unless you have a specific reason, because browsers rely on them to revalidate cached copies efficiently.</li>
+          </ul>
+        </section>
+
+        <section id="operations">
+          <h2>8. Logging, testing, and graceful reload</h2>
+          <p>Why it matters: configuration you cannot observe and apply safely is a liability. nginx's logging, configuration test, and reload model are part of its core design, not afterthoughts.</p>
+
+          <p>The lab defines one custom access-log format and enables it alongside a warning-level error log:</p>
+          <div class="code-block">
+  <div class="code-meta"><span class="code-label">nginx_lab.sh:53-58 · nginx/nginx.conf</span></div>
+  <pre><code class="language-nginx">    # One log line per request, including which upstream handled it.
+<mark>    log_format lab '$remote_addr "$request" $status '</mark>
+<mark>                   'upstream=$upstream_addr upstream_status=$upstream_status '</mark>
+<mark>                   'time=$request_time';</mark>
+<mark>    access_log /var/log/nginx/access.log lab;</mark>
+    error_log  /var/log/nginx/error.log warn;
+</code></pre>
+</div>
+
+          <p>With the format above, a failover request looks like this in the log (the client received <code>200</code>; the first upstream attempt failed with <code>502</code>):</p>
+          <p><code class="log-line">172.18.0.1 "GET /api/info HTTP/1.1" 200 upstream=172.18.0.3:8000, 172.18.0.4:8000 upstream_status=502, 200 time=0.002</code></p>
+
+          <ul>
+            <li><strong>Reading the access log.</strong> <code>log_format lab ...</code> defines a named format; <code>access_log /var/log/nginx/access.log lab;</code> turns it on. Each variable is expanded per request: <code>$remote_addr</code> is the connecting client, <code>$request</code> is the request line, <code>$status</code> is the status sent to the client, <code>$upstream_addr</code> and <code>$upstream_status</code> are comma-separated lists when nginx tries several upstreams, and <code>$request_time</code> is the total time in seconds. Direct responses such as static files log <code>upstream=- upstream_status=-</code>. If you want per-attempt upstream timing too, add <code>$upstream_response_time</code>.</li>
+            <li><strong>Where the logs go in Docker.</strong> The official nginx image symlinks <code>/var/log/nginx/access.log</code> to stdout and <code>/var/log/nginx/error.log</code> to stderr, so <code>docker compose logs -f nginx</code> shows both streams. Our <code>error_log ... warn;</code> keeps routine notices out but still records upstream connection failures; during the failover experiment you should see <code>connect() failed</code> and <code>upstream server temporarily disabled</code> entries.</li>
+            <li><strong>Test, then reload.</strong> nginx reads its configuration at startup and on reload, not on every request. After editing <code>nginx/nginx.conf</code>, run <code>docker compose exec nginx nginx -t</code>. It parses the file, checks directive syntax and contexts, and resolves upstream hostnames; it does not apply anything. Then run <code>docker compose exec nginx nginx -s reload</code>. The master process validates the new configuration: if it is invalid, the master keeps the old workers and the old configuration keeps serving; if it is valid, new workers start with the new configuration while old workers finish in-flight requests and exit. Clients do not see a gap. <code>nginx -T</code> dumps the fully merged configuration (including included files), which is handy when you are unsure what a directive expands to.</li>
+            <li><strong>Reload vs restart.</strong> <code>nginx -s reload</code> is graceful and is the right tool for configuration changes. <code>docker compose restart nginx</code> stops and starts the container, dropping active connections and briefly interrupting service; <code>nginx -s quit</code> is a graceful shutdown, while <code>nginx -s stop</code> is fast. Static file edits under <code>site/</code> need none of these.</li>
+            <li><strong>Logs are your first debugging tool.</strong> If the API returns <code>502 Bad Gateway</code>, the error log usually has the reason (connection refused, DNS failure, TLS error). If a request is not reaching the backend at all, check the access log: <code>upstream=-</code> means nginx answered directly (static file, redirect, or error) rather than proxying.</li>
+          </ul>
+
+          <div class="callout">
+            <strong>Not in this lab, but natural next steps:</strong> TLS termination (<code>listen 443 ssl;</code> with certificates, then an HTTP-to-HTTPS redirect), WebSocket proxying (HTTP/1.1 plus <code>Upgrade</code> and <code>Connection</code> headers), rate limiting (<code>limit_req_zone</code> and <code>limit_req</code>), and response caching (<code>proxy_cache_path</code> and <code>proxy_cache</code>). Each builds on the same <code>location</code> → <code>proxy_pass</code> → <code>upstream</code> structure you just used.
+          </div>
+        </section>
+
+        <section id="pitfalls">
+          <h2>Common pitfalls</h2>
+          <ul>
+            <li><strong>Editing <code>nginx.conf</code> and forgetting to reload.</strong> Nothing changes until the master re-reads the file. Test with <code>docker compose exec nginx nginx -t</code>, then apply with <code>docker compose exec nginx nginx -s reload</code>. Static files under <code>site/</code> are the exception.</li>
+            <li><strong>Using <code>localhost</code> or <code>127.0.0.1</code> to reach another container.</strong> Inside the nginx container, <code>localhost</code> is nginx itself. Use the Compose service name (<code>backend-a:8000</code>) for anything on the Compose network. <code>127.0.0.1</code> is only right for a process in the same container.</li>
+            <li><strong>Getting the <code>proxy_pass</code> trailing slash wrong.</strong> <code>proxy_pass http://app_backend;</code> preserves the full URI (<code>/api/info</code>), while <code>proxy_pass http://app_backend/;</code> replaces the matched <code>/api/</code> prefix with <code>/</code> (upstream sees <code>/info</code>). Check <code>path_seen_by_backend</code> in the JSON response when in doubt.</li>
+            <li><strong>Being surprised by location matching.</strong> Prefix matches use the longest match, but a regex location can override that prefix unless you use <code>=</code> or <code>^~</code>. Also remember that <code>location /api</code> matches <code>/apix</code>, while <code>location /api/</code> does not; use the trailing slash for path prefixes.</li>
+            <li><strong>Assuming an upstream IP never changes.</strong> nginx resolves <code>backend-a</code> and <code>backend-b</code> when it loads the config. If you recreate a backend container and it gets a new IP, nginx keeps sending requests to the old address until you reload it. <code>docker compose stop</code>/<code>start</code> reuses the container, but <code>up --force-recreate</code> may not. Reload nginx after recreating backends, or configure dynamic re-resolution with <code>resolve</code> and a shared-memory <code>zone</code>.</li>
+            <li><strong>Caching the wrong things or missing <code>Vary</code>.</strong> Long cache lifetimes belong on fingerprinted assets, not HTML entry points. If a shared cache stores gzip responses, <code>gzip_vary on;</code> is needed so it does not serve compressed bytes to a client that cannot decode them. Note that <code>add_header</code> directives are inherited only when the child context defines none of its own; mixing <code>add_header</code> and inherited headers is a classic surprise.</li>
+            <li><strong>Over-broad SPA fallbacks.</strong> <code>try_files $uri $uri/ /index.html;</code> makes every unknown path return the HTML shell with status <code>200</code>. If it also catches <code>/api/</code> or <code>/assets/</code>, real failures look like success. Keep API and asset locations separate, as this lab does.</li>
+            <li><strong>Editing a single-file bind mount with an atomic-save editor.</strong> Some editors save by writing a new file and renaming it over the old one. A single-file Docker bind mount can then keep pointing at the old inode, so <code>nginx -t</code> in the container appears to test your old config. Save in place, or recreate the nginx container with <code>docker compose up -d --force-recreate nginx</code>. Mounting a whole directory avoids the issue entirely.</li>
+          </ul>
+        </section>
+
+        <section id="takeaways">
+          <h2>Key Takeaways</h2>
+          <p>nginx is a configuration-driven event-loop server: a small set of nested contexts (<code>http</code>, <code>server</code>, <code>location</code>) decides whether a request is answered from disk, returned directly, or proxied. This lab shows the core production pattern: static files at the edge, an <code>upstream</code> of application replicas behind <code>proxy_pass</code>, forwarded headers that preserve request context, compression and cache headers where they belong, and logs that reveal exactly which upstream handled each attempt. Test every change with <code>nginx -t</code>, apply it with <code>nginx -s reload</code>, and remember that upstream names are resolved when the configuration loads.</p>
+
+          <div class="callout">
+            <strong>Keep exploring:</strong> change a weight in the <code>upstream</code>, switch to <code>least_conn;</code>, add a regex <code>location</code> for image files, or move the API to a different upstream group. Each experiment is a two-line edit followed by <code>nginx -t</code> and <code>nginx -s reload</code>.
+          </div>
+        </section>
+
+        <footer class="page-footer">
+          <p><strong>Reference:</strong> official nginx documentation.</p>
+          <ul>
+            <li><a href="https://nginx.org/en/docs/beginners_guide.html" rel="noopener noreferrer">Beginner's Guide</a></li>
+            <li><a href="https://nginx.org/en/docs/http/ngx_http_core_module.html" rel="noopener noreferrer">ngx_http_core_module</a> — <code>server</code>, <code>location</code>, <code>root</code>, <code>try_files</code>, <code>listen</code></li>
+            <li><a href="https://nginx.org/en/docs/http/ngx_http_proxy_module.html" rel="noopener noreferrer">ngx_http_proxy_module</a> — <code>proxy_pass</code>, headers, timeouts, retries</li>
+            <li><a href="https://nginx.org/en/docs/http/ngx_http_upstream_module.html" rel="noopener noreferrer">ngx_http_upstream_module</a> — upstream groups, load balancing, keepalive, failover parameters</li>
+          </ul>
+          <p>Lab versions: nginx 1.30.9 (stable), Python 3.14.6, Docker Compose v2 or newer.</p>
+        </footer>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        // Theme toggle: default follows the OS; an explicit choice is stored in localStorage.
+        var root = document.documentElement;
+        var toggle = document.getElementById("theme-toggle");
+        var media = window.matchMedia("(prefers-color-scheme: dark)");
+
+        function activeTheme() {
+          return root.getAttribute("data-theme") || (media.matches ? "dark" : "light");
+        }
+
+        function syncToggle() {
+          var dark = activeTheme() === "dark";
+          toggle.textContent = dark ? "Light theme" : "Dark theme";
+          toggle.setAttribute("aria-label", "Switch to " + (dark ? "light" : "dark") + " theme");
+        }
+
+        toggle.addEventListener("click", function () {
+          var next = activeTheme() === "dark" ? "light" : "dark";
+          root.setAttribute("data-theme", next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch (e) {}
+          syncToggle();
+        });
+
+        if (media.addEventListener) {
+          media.addEventListener("change", syncToggle);
+        } else if (media.addListener) {
+          media.addListener(syncToggle);
+        }
+        syncToggle();
+
+        // Add a copy button to every code block. The button copies the raw text only.
+        function fallbackCopy(codeElement) {
+          var selection = window.getSelection();
+          var range = document.createRange();
+          range.selectNodeContents(codeElement);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          var ok = false;
+          try {
+            ok = document.execCommand("copy");
+          } catch (e) {}
+          if (ok) {
+            selection.removeAllRanges();
+          }
+          return ok;
+        }
+
+        var blocks = document.querySelectorAll(".code-block");
+        Array.prototype.forEach.call(blocks, function (block) {
+          var code = block.querySelector("pre code");
+          if (!code) {
+            return;
+          }
+          var meta = block.querySelector(".code-meta");
+          if (!meta) {
+            meta = document.createElement("div");
+            meta.className = "code-meta";
+            block.insertBefore(meta, block.firstChild);
+          }
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "copy-btn";
+          btn.textContent = "Copy";
+          btn.setAttribute("aria-label", "Copy code");
+
+          btn.addEventListener("click", function () {
+            var text = code.textContent;
+            function done(ok) {
+              btn.textContent = ok ? "Copied" : "Press Ctrl/Cmd+C";
+              btn.classList.toggle("copied", ok);
+              window.setTimeout(function () {
+                btn.textContent = "Copy";
+                btn.classList.remove("copied");
+              }, ok ? 1600 : 4000);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(
+                function () {
+                  done(true);
+                },
+                function () {
+                  done(fallbackCopy(code));
+                }
+              );
+            } else {
+              done(fallbackCopy(code));
+            }
+          });
+
+          meta.appendChild(btn);
+        });
+      })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/prism.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-yaml.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-python.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-nginx.min.js"></script>
+  </body>
+</html>
