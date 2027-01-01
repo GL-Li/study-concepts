@@ -1,0 +1,1161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rust's reqwest — Tutorial</title>
+    <script>
+      // Set theme before first paint to avoid a flash.
+      try {
+        var t = localStorage.getItem("theme");
+        if (t) document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+      // We run Prism ourselves so key-line <mark> highlights survive highlighting.
+      window.Prism = { manual: true };
+    </script>
+    <style>
+
+:root {
+  --bg: #fdf6e3;
+  --bg-alt: #f5efdc;
+  --card: #fffaf0;
+  --fg: #657b83;
+  --fg-strong: #586e75;
+  --fg-muted: #93a1a1;
+  --border: #e6dfc8;
+  --border-strong: #cfc7ae;
+  --link: #268bd2;
+  --accent: #268bd2;
+  --accent-soft: #e3eef7;
+  --code-bg: #f3edda;
+  --mark-bg: #fce9a8;
+  --callout-bg: #f6efd9;
+  --table-head: #eee8d5;
+  --tok-comment: #93a1a1;
+  --tok-keyword: #859900;
+  --tok-string: #2aa198;
+  --tok-number: #d33682;
+  --tok-function: #268bd2;
+  --tok-type: #b58900;
+  --tok-macro: #cb4b16;
+  --tok-property: #6c71c4;
+  --tok-punct: #657b83;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #002b36;
+  --bg-alt: #073642;
+  --card: #073642;
+  --fg: #839496;
+  --fg-strong: #c5d1d3;
+  --fg-muted: #657b83;
+  --border: #0d4a5a;
+  --border-strong: #1c6274;
+  --link: #58b4ea;
+  --accent: #58b4ea;
+  --accent-soft: #0b3f4d;
+  --code-bg: #073642;
+  --mark-bg: #5a4a17;
+  --callout-bg: #073642;
+  --table-head: #0b3f4d;
+  --tok-comment: #657b83;
+  --tok-keyword: #9fb52e;
+  --tok-string: #35b8ad;
+  --tok-number: #e066a8;
+  --tok-function: #4aa3df;
+  --tok-type: #d6b34a;
+  --tok-macro: #e07b4b;
+  --tok-property: #9096e6;
+  --tok-punct: #93a1a1;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #002b36;
+    --bg-alt: #073642;
+    --card: #073642;
+    --fg: #839496;
+    --fg-strong: #c5d1d3;
+    --fg-muted: #657b83;
+    --border: #0d4a5a;
+    --border-strong: #1c6274;
+    --link: #58b4ea;
+    --accent: #58b4ea;
+    --accent-soft: #0b3f4d;
+    --code-bg: #073642;
+    --mark-bg: #5a4a17;
+    --callout-bg: #073642;
+    --table-head: #0b3f4d;
+    --tok-comment: #657b83;
+    --tok-keyword: #9fb52e;
+    --tok-string: #35b8ad;
+    --tok-number: #e066a8;
+    --tok-function: #4aa3df;
+    --tok-type: #d6b34a;
+    --tok-macro: #e07b4b;
+    --tok-property: #9096e6;
+    --tok-punct: #93a1a1;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.68;
+}
+
+.wrap {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 36px;
+  align-items: start;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 22px;
+}
+
+.sidebar {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  align-self: start;
+  padding-top: 24px;
+}
+
+#theme-toggle {
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--fg-strong);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+#theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+.sidebar h2 {
+  font-size: 0.74rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  margin: 0 0 8px 8px;
+  border: 0;
+  padding: 0;
+}
+
+.sidebar nav a {
+  display: block;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--fg-strong);
+  text-decoration: none;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.sidebar nav a:hover { background: var(--bg-alt); color: var(--accent); }
+.sidebar nav a.sub { padding-left: 20px; color: var(--fg); }
+
+main {
+  max-width: 820px;
+  padding: 24px 0 90px;
+  min-width: 0;
+}
+
+header { padding-bottom: 8px; }
+
+.eyebrow {
+  margin: 0 0 4px;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+
+h1 {
+  margin: 0 0 10px;
+  font-size: 2.05rem;
+  line-height: 1.2;
+  color: var(--fg-strong);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--fg);
+}
+
+h2 {
+  margin: 42px 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.4rem;
+  line-height: 1.3;
+  color: var(--fg-strong);
+  scroll-margin-top: 18px;
+}
+
+h3 {
+  margin: 24px 0 8px;
+  font-size: 1.06rem;
+  color: var(--fg-strong);
+}
+
+p { margin: 10px 0; }
+
+a { color: var(--link); }
+
+ul, ol { padding-left: 1.35em; }
+li { margin: 6px 0; }
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.86em;
+}
+
+:not(pre) > code {
+  background: var(--code-bg);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+figure.code {
+  margin: 16px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--code-bg);
+  break-inside: avoid;
+}
+
+.code-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px;
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  color: var(--fg-muted);
+}
+
+figure.code pre {
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  break-inside: avoid;
+}
+
+.copy {
+  font: inherit;
+  font-size: 0.74rem;
+  color: var(--fg-strong);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 3px 9px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.copy:hover { border-color: var(--accent); color: var(--accent); }
+
+mark {
+  background: var(--mark-bg);
+  color: inherit;
+  padding: 0;
+  border-radius: 2px;
+}
+
+.callout {
+  margin: 16px 0;
+  padding: 12px 16px;
+  background: var(--callout-bg);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  break-inside: avoid;
+}
+
+.callout p:first-child { margin-top: 0; }
+.callout p:last-child { margin-bottom: 0; }
+
+table {
+  width: 100%;
+  margin: 16px 0;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  break-inside: avoid;
+}
+
+th, td {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+th { background: var(--table-head); color: var(--fg-strong); font-weight: 600; }
+
+figure.diagram {
+  margin: 18px 0;
+  padding: 14px;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  break-inside: avoid;
+}
+
+figure.diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 700px;
+  margin: 0 auto;
+}
+
+figure.diagram figcaption {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--fg-muted);
+}
+
+.diagram text {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  fill: var(--fg-strong);
+}
+
+.diagram .small { font-size: 11.5px; fill: var(--fg); }
+.diagram .muted { fill: var(--fg-muted); }
+.diagram .box { fill: var(--card); stroke: var(--border-strong); stroke-width: 1.4; }
+.diagram .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.diagram .arrow { stroke: var(--accent); stroke-width: 1.8; fill: none; }
+.diagram .lifeline { stroke: var(--border-strong); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.diagram .axis { stroke: var(--border-strong); stroke-width: 1.5; }
+
+/* Prism token colors follow the active scheme through variables */
+.token.comment, .token.prolog, .token.doctype, .token.cdata { color: var(--tok-comment); font-style: italic; }
+.token.punctuation { color: var(--tok-punct); }
+.token.keyword, .token.control, .token.directive, .token.boolean { color: var(--tok-keyword); }
+.token.string, .token.char, .token.attr-value { color: var(--tok-string); }
+.token.number, .token.constant, .token.symbol { color: var(--tok-number); }
+.token.function, .token.function-variable { color: var(--tok-function); }
+.token.type, .token.class-name, .token.builtin { color: var(--tok-type); }
+.token.operator, .token.entity, .token.url { color: var(--tok-punct); }
+.token.macro, .token.attribute { color: var(--tok-macro); }
+.token.property, .token.attr-name { color: var(--tok-property); }
+
+@media (max-width: 820px) {
+  .wrap { display: block; }
+  .sidebar { position: static; max-height: none; padding-top: 16px; }
+  .sidebar nav { display: flex; flex-wrap: wrap; gap: 2px; }
+  .sidebar nav a { display: inline-block; }
+  .sidebar nav a.sub { padding-left: 8px; }
+  main { max-width: none; }
+  h1 { font-size: 1.7rem; }
+}
+
+@media print {
+  :root, :root[data-theme="dark"] {
+    --bg: #ffffff;
+    --bg-alt: #ffffff;
+    --card: #ffffff;
+    --fg: #000000;
+    --fg-strong: #000000;
+    --fg-muted: #333333;
+    --border: #bbbbbb;
+    --border-strong: #888888;
+    --link: #000000;
+    --accent: #000000;
+    --accent-soft: #f2f2f2;
+    --code-bg: #f7f7f7;
+    --mark-bg: #ffe58a;
+    --callout-bg: #f7f7f7;
+    --table-head: #eeeeee;
+    color-scheme: light;
+  }
+  .sidebar, .copy, #theme-toggle { display: none !important; }
+  .wrap { display: block; max-width: none; padding: 0; gap: 0; }
+  main { max-width: none; padding: 0; }
+  h1, h2, h3 { break-after: avoid; }
+  figure, table, pre, .callout, figure.code, figure.diagram { break-inside: avoid; }
+  a { color: #000000; text-decoration: underline; }
+  .token.comment { color: #555555 !important; }
+  .token.keyword, .token.string, .token.number, .token.function,
+  .token.type, .token.macro, .token.property, .token.punctuation { color: #000000 !important; }
+  .diagram text { fill: #000000; }
+  .diagram .small, .diagram .muted { fill: #222222; }
+}
+
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <aside class="sidebar">
+        <button id="theme-toggle" type="button">Toggle theme</button>
+        <h2>Contents</h2>
+        <nav>
+          <a href="#how-to-use">How to Use</a>
+          <a href="#what-you-learn">What You'll Learn</a>
+          <a href="#example">The Example</a>
+          <a href="#concept-client">1. Reusable Client</a>
+          <a href="#concept-two-stage">2. Two stages of a response</a>
+          <a href="#concept-builder">3. Request builder</a>
+          <a href="#concept-json">4. JSON &amp; serde</a>
+          <a href="#concept-status">5. Status &#8800; error</a>
+          <a href="#concept-timeout">6. Timeouts &amp; error kinds</a>
+          <a href="#concept-stream">7. Streaming bodies</a>
+          <a href="#pitfalls">Common pitfalls</a>
+          <a href="#takeaways">Key Takeaways</a>
+        </nav>
+      </aside>
+      <main>
+        <header>
+          <p class="eyebrow">Rust &#183; HTTP client</p>
+          <h1>Rust's reqwest &#8212; Tutorial</h1>
+          <p class="subtitle">How reqwest models an HTTP exchange &#8212; pooled clients, two-stage responses, status versus transport errors, and streamed bodies &#8212; made observable with a small offline example.</p>
+        </header>
+        <section id="how-to-use">
+          <h2>How to Use</h2>
+          <p>Run these commands from the directory where you want the project. They create a Cargo project and add the crates the example needs. In reqwest 0.13, <code>json</code>, <code>query</code>, and <code>stream</code> are <strong>not</strong> default features, so they are requested explicitly.</p>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">Terminal</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-bash">cargo new reqwest_tutorial
+cd reqwest_tutorial
+cargo add reqwest --features json,query,stream
+cargo add tokio --features full
+cargo add serde --features derive
+cargo add futures-util</code></pre>
+</figure>
+          <p>Replace the contents of <code>src/main.rs</code> with the complete example from <a href="#example">The Example</a>, then run:</p>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">Terminal</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-bash">cargo run</code></pre>
+</figure>
+          <p>Expected output (the port and the exact timeout message text vary):</p>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">Output</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-text">status: 200 OK
+json: User { id: 1, name: "Ada" }
+query: {"query":"verbose=true"}
+headers: {"x-demo":"42"}
+echo: User { id: 2, name: "Grace" }
+404 send ok, status: 404 Not Found
+error_for_status: status=Some(404)
+timed out: error sending request for url (http://127.0.0.1:PORT/slow)
+stream: "chunk-1\n"
+stream: "chunk-2\n"
+stream: "chunk-3\n"
+server saw 2 connection(s) for 7 requests</code></pre>
+</figure>
+          <div class="callout">
+            <p><strong>What to observe:</strong> the example starts a tiny local HTTP server so it works offline. Most of the code (lines 11&#8211;85) is that mock server; the reqwest lesson is in <code>main</code> (lines 93&#8211;165).</p>
+            <ul>
+              <li>Seven requests are made, but the server reports only <strong>2 connections</strong> &#8212; one connection is reused until the timeout drops it.</li>
+              <li>The 404 prints as a normal response first; only <code>error_for_status()</code> turns it into an error.</li>
+              <li>The slow endpoint fails with a timeout instead of waiting 2 seconds.</li>
+              <li>The three stream lines arrive one by one, roughly 150 ms apart.</li>
+            </ul>
+          </div>
+
+        </section>
+
+        <section id="what-you-learn">
+          <h2>What You'll Learn</h2>
+          <ul>
+            <li>Why a single reused <code>Client</code> shares a connection pool and configuration, while creating one per request throws pooling away.</li>
+            <li>Why a response arrives in two awaitable stages &#8212; status and headers first, then a one-shot body &#8212; and how failures can surface at either stage.</li>
+            <li>Why reqwest's request builder exists: it composes options and encodes values (query parameters, headers, JSON bodies) so you do not hand-assemble wire formats.</li>
+            <li>Why JSON support is really serde attached to the body, with the Rust type driving both serialization and deserialization.</li>
+            <li>Why a 404 or 500 is <em>not</em> a transport error, and what <code>error_for_status()</code> changes about that.</li>
+            <li>Why timeouts are opt-in, how per-request timeouts override the client's, and how reqwest classifies timeout vs. HTTP errors.</li>
+            <li>Why streaming the body is different from buffering it: chunks arrive on transport boundaries, not message boundaries.</li>
+          </ul>
+
+        </section>
+
+        <section id="example">
+          <h2>The Example</h2>
+          <p>Create the project with the setup commands from <a href="#how-to-use">How to Use</a>, then paste this file into <code>src/main.rs</code>.</p>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">src/main.rs (complete, lines 1-165)</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-rust">use futures_util::StreamExt;
+use serde::{Deserialize, Serialize};
+use std::net::SocketAddr;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+
+static CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
+
+// A tiny local HTTP server so the tutorial runs offline. Not the focus.
+async fn start_mock_server() -&gt; SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        loop {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            CONNECTIONS.fetch_add(1, Ordering::Relaxed);
+            tokio::spawn(async move {
+                let mut buf = Vec::new();
+                let mut tmp = [0u8; 1024];
+                loop {
+                    let n = match socket.read(&amp;mut tmp).await {
+                        Ok(0) | Err(_) =&gt; break,
+                        Ok(n) =&gt; n,
+                    };
+                    buf.extend_from_slice(&amp;tmp[..n]);
+                    let Some(end) = buf.windows(4).position(|w| w == b"\r\n\r\n") else {
+                        continue;
+                    };
+                    let head = String::from_utf8_lossy(&amp;buf[..end]).to_string();
+                    let lower = head.to_lowercase();
+                    let len = lower
+                        .lines()
+                        .find_map(|l| l.strip_prefix("content-length:"))
+                        .and_then(|v| v.trim().parse::&lt;usize&gt;().ok())
+                        .unwrap_or(0);
+                    if buf.len() &lt; end + 4 + len {
+                        continue;
+                    }
+                    let body = String::from_utf8_lossy(&amp;buf[end + 4..end + 4 + len]).to_string();
+                    buf.drain(..end + 4 + len);
+                    let path = head.split_whitespace().nth(1).unwrap_or("/").to_string();
+                    let demo = lower
+                        .lines()
+                        .find_map(|l| l.strip_prefix("x-demo:"))
+                        .map(|v| v.trim().to_string())
+                        .unwrap_or_default();
+                    respond(&amp;mut socket, &amp;path, &amp;body, &amp;demo).await;
+                }
+            });
+        }
+    });
+    addr
+}
+
+async fn respond(socket: &amp;mut TcpStream, path: &amp;str, request_body: &amp;str, demo: &amp;str) {
+    let (route, query) = path.split_once('?').unwrap_or((path, ""));
+    let (status, body) = match route {
+        "/users/1" =&gt; ("200 OK", r#"{"id":1,"name":"Ada"}"#.to_string()),
+        "/missing" =&gt; ("404 Not Found", r#"{"error":"not found"}"#.to_string()),
+        "/query" =&gt; ("200 OK", format!(r#"{{"query":"{query}"}}"#)),
+        "/headers" =&gt; ("200 OK", format!(r#"{{"x-demo":"{demo}"}}"#)),
+        "/echo" =&gt; ("200 OK", request_body.to_string()),
+        "/slow" =&gt; {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            ("200 OK", "finally".to_string())
+        }
+        "/stream" =&gt; {
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 24\r\n\r\n";
+            let _ = socket.write_all(head.as_bytes()).await;
+            for part in ["chunk-1\n", "chunk-2\n", "chunk-3\n"] {
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                let _ = socket.write_all(part.as_bytes()).await;
+            }
+            return;
+        }
+        _ =&gt; ("200 OK", "ok".to_string()),
+    };
+    let response = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    let _ = socket.write_all(response.as_bytes()).await;
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+struct User {
+    id: u32,
+    name: String,
+}
+
+#[tokio::main]
+async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let addr = start_mock_server().await;
+    let base = format!("http://{addr}");
+
+    // One Client = one connection pool + one config, reused for every request.
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()?;
+
+    // send() resolves once headers arrive; the body is read in a second await.
+    let res = client.get(format!("{base}/users/1")).send().await?;
+    println!("status: {}", res.status());
+    let user: User = res.json().await?;
+    println!("json: {user:?}");
+
+    // Builder layers options; query/header/body are encoded for you.
+    let res = client
+        .get(format!("{base}/query"))
+        .query(&amp;[("verbose", "true")])
+        .send()
+        .await?;
+    println!("query: {}", res.text().await?);
+
+    let res = client
+        .get(format!("{base}/headers"))
+        .header("X-Demo", "42")
+        .send()
+        .await?;
+    println!("headers: {}", res.text().await?);
+
+    let res = client
+        .post(format!("{base}/echo"))
+        .json(&amp;User { id: 2, name: "Grace".into() })
+        .send()
+        .await?;
+    let echoed: User = res.json().await?;
+    println!("echo: {echoed:?}");
+
+    // A 404 is a successful transport exchange: send() returns Ok.
+    let res = client.get(format!("{base}/missing")).send().await?;
+    println!("404 send ok, status: {}", res.status());
+    let err = res.error_for_status().unwrap_err();
+    println!("error_for_status: status={:?}", err.status());
+
+    // Timeouts are opt-in; a per-request timeout overrides the Client's.
+    match client
+        .get(format!("{base}/slow"))
+        .timeout(Duration::from_millis(200))
+        .send()
+        .await
+    {
+        Ok(_) =&gt; println!("unexpected success"),
+        Err(e) if e.is_timeout() =&gt; println!("timed out: {e}"),
+        Err(e) =&gt; return Err(e.into()),
+    }
+
+    // Bodies can be streamed chunk by chunk instead of buffered whole.
+    let mut stream = client
+        .get(format!("{base}/stream"))
+        .send()
+        .await?
+        .bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        println!("stream: {:?}", String::from_utf8_lossy(&amp;chunk?));
+    }
+
+    println!(
+        "server saw {} connection(s) for 7 requests",
+        CONNECTIONS.load(Ordering::Relaxed)
+    );
+    Ok(())
+}</code></pre>
+</figure>
+          <div class="callout">
+            <p>Lines 1&#8211;85 are a purpose-built local mock server so the tutorial runs without internet access. It is infrastructure, not the lesson: read <code>main</code> starting at line 93, where each request isolates one reqwest concept.</p>
+          </div>
+
+        </section>
+
+        <section id="concept-client">
+          <h2>1. A Client is a pooled, reusable handle</h2>
+          <p>Every reqwest call starts from a <code>Client</code>. A <code>Client</code> is not a single request or a raw socket: it owns a <strong>connection pool</strong> and the configuration shared by every request made through it. Creating one is comparatively expensive; cloning one is cheap because the clone shares the same pool and config.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 680 200" role="img" aria-label="Requests flow through one pooled Client to a server">
+    <defs>
+      <marker id="a-client" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)"/>
+      </marker>
+    </defs>
+    <rect class="box" x="10" y="75" width="110" height="50" rx="8"/>
+    <text x="65" y="100" text-anchor="middle" dominant-baseline="middle">7 requests</text>
+    <rect class="box box-accent" x="155" y="68" width="120" height="64" rx="8"/>
+    <text x="215" y="91" text-anchor="middle" dominant-baseline="middle" font-weight="600">Client</text>
+    <text x="215" y="112" text-anchor="middle" dominant-baseline="middle" class="small">pool + config</text>
+    <rect class="box" x="315" y="35" width="200" height="130" rx="10"/>
+    <text x="415" y="55" text-anchor="middle" class="small muted">connection pool</text>
+    <rect class="box box-accent" x="330" y="68" width="170" height="34" rx="6"/>
+    <text x="415" y="85" text-anchor="middle" dominant-baseline="middle" class="small">conn 1 &#183; reused for 6 requests</text>
+    <rect class="box" x="330" y="112" width="170" height="34" rx="6"/>
+    <text x="415" y="129" text-anchor="middle" dominant-baseline="middle" class="small">conn 2 &#183; new after timeout</text>
+    <rect class="box" x="560" y="75" width="105" height="50" rx="8"/>
+    <text x="612" y="100" text-anchor="middle" dominant-baseline="middle">Server</text>
+    <line class="arrow" x1="120" y1="100" x2="150" y2="100" marker-end="url(#a-client)"/>
+    <line class="arrow" x1="275" y1="100" x2="310" y2="100" marker-end="url(#a-client)"/>
+    <line class="arrow" x1="515" y1="100" x2="555" y2="100" marker-end="url(#a-client)"/>
+  </svg>
+  <figcaption>Seven requests share one pool: the sixth request times out, dropping conn 1, so the seventh opens conn 2.</figcaption>
+</figure>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">src/main.rs:98-101</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-rust" data-mark="2-4">    // One Client = one connection pool + one config, reused for every request.
+<mark>    let client = reqwest::Client::builder()</mark>
+<mark>        .timeout(Duration::from_secs(5))</mark>
+<mark>        .build()?;</mark></code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">src/main.rs:160-163</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-rust" data-mark="1-4"><mark>    println!(</mark>
+<mark>        "server saw {} connection(s) for 7 requests",</mark>
+<mark>        CONNECTIONS.load(Ordering::Relaxed)</mark>
+<mark>    );</mark></code></pre>
+</figure>
+          <ul>
+            <li><code>ClientBuilder</code> sets defaults &#8212; here a 5-second total timeout &#8212; that every request inherits; <code>.build()</code> produces the reusable <code>Client</code>.</li>
+            <li>Reuse is the point: HTTP/1.1 keep-alive and HTTP/2 multiplexing only pay off when requests share the same pooled client. Cloning the client shares that pool.</li>
+            <li>The two lines at the end make the pooling visible: seven requests reached the server over only two TCP connections.</li>
+            <li>The second connection exists because the timeout aborted <code>/slow</code> and discarded its connection; the next request had to open a fresh one.</li>
+          </ul>
+
+          <h3>What is inside a Client</h3>
+          <p>A useful mental image is a small taxi company that you build once and keep reusing. The client has three parts:</p>
+          <ul>
+            <li><strong>Rulebook (config)</strong> &#8212; immutable defaults fixed by <code>ClientBuilder</code>: the default timeout, default headers, redirect policy, proxy, TLS settings, and similar options. Every request inherits them; per-request builder options override them without mutating the shared client.</li>
+            <li><strong>Garage (connection pool)</strong> &#8212; a map keyed by <em>origin</em> (<code>scheme + host + port</code>) holding idle connections. It lives behind an <code>Arc</code>, so cloning the client shares the same garage.</li>
+            <li><strong>Dispatcher</strong> &#8212; the part that runs a request: apply the rulebook defaults, look up the URL's origin in the garage, reuse an idle connection or open a new one, write the request, stop at status and headers, then return the connection to the garage when the body finishes (or discard it on error/timeout).</li>
+          </ul>
+
+          <h3>Client and server are roles, not components</h3>
+          <p>In HTTP, the <em>client</em> initiates a request and the <em>server</em> listens and answers. reqwest is only the client side: it opens outbound connections and has no listener of its own. The server lives outside the <code>Client</code>, at whatever host the URL names &#8212; in this tutorial that is the local mock server started by <code>start_mock_server()</code>, and <code>CONNECTIONS</code> is counted from the server's side as it accepts the connections the pool opens.</p>
+
+          <h3>One client, many servers</h3>
+          <p>A <code>Client</code> is not tied to a single host: each request supplies a full URL, and the pool keeps a separate bucket of idle connections per origin. One client can therefore talk to many servers concurrently, and cloning it shares that multi-origin pool. The catch is that the client's configuration is shared across all of them; use per-request options to specialize one call.</p>
+          <p>There is no built-in cap on the number of distinct origins. The pool settings that do exist are per host, not global:</p>
+          <table>
+            <thead>
+              <tr><th>Builder method</th><th>Controls</th><th>Default</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>pool_max_idle_per_host(n)</code></td><td>Maximum <em>idle</em> connections kept per host (does not limit active requests or the number of origins)</td><td><code>usize::MAX</code> (unlimited)</td></tr>
+              <tr><td><code>pool_idle_timeout(d)</code></td><td>How long an idle connection stays pooled before being closed</td><td>90 seconds</td></tr>
+            </tbody>
+          </table>
+          <p>No active-connections-per-host limit is enforced by default, so practical concurrency is bounded by resources such as file descriptors, memory, and tasks. If you need a cap, enforce it yourself &#8212; for example with a <code>Semaphore</code> around <code>send()</code>.</p>
+
+          <h3>Why building a client is expensive (and cloning is cheap)</h3>
+          <p><code>ClientBuilder</code> only stores a configuration. The cost appears in <code>.build()</code>, which does one-time setup:</p>
+          <ul>
+            <li><strong>TLS initialization</strong> &#8212; prepares the TLS backend and connector, which commonly involves loading the system root certificate store (<code>build()</code> returns an error if the backend cannot be initialized).</li>
+            <li><strong>DNS resolver setup</strong> &#8212; loads the system resolver configuration (also a documented failure point of <code>build()</code>).</li>
+            <li><strong>Proxy configuration</strong> &#8212; resolves system proxy settings into the client config.</li>
+            <li><strong>Shared state allocation</strong> &#8212; creates the pool, default header map, and the <code>Arc&lt;ClientRef&gt;</code> that clones point to.</li>
+            <li><strong>Runtime wiring</strong> &#8212; the async client attaches to the Tokio runtime and timer so connections can run.</li>
+          </ul>
+          <p>A clone does none of that: it just copies the <code>Arc</code>, so it is cheap and shares the same pool and config. Build one client, then share it with <code>.clone()</code> or <code>&amp;Client</code>; constructing a client per request would repay all of the setup above and start with an empty pool every time.</p>
+
+        </section>
+
+        <section id="concept-two-stage">
+          <h2>2. A response arrives in two stages</h2>
+          <p>An HTTP response is not one atomic value. First the server sends a status line and headers; only then does the body arrive, possibly over seconds. reqwest mirrors that reality: <code>send().await</code> resolves as soon as the headers are in, returning a <code>Response</code> whose body is still unread.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 270" role="img" aria-label="Sequence diagram showing headers arriving first and body bytes later">
+    <defs>
+      <marker id="a-seq" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)"/>
+      </marker>
+    </defs>
+    <rect class="box box-accent" x="70" y="12" width="110" height="36" rx="8"/>
+    <text x="125" y="30" text-anchor="middle" dominant-baseline="middle">Client</text>
+    <rect class="box" x="460" y="12" width="110" height="36" rx="8"/>
+    <text x="515" y="30" text-anchor="middle" dominant-baseline="middle">Server</text>
+    <line class="lifeline" x1="125" y1="48" x2="125" y2="250"/>
+    <line class="lifeline" x1="515" y1="48" x2="515" y2="250"/>
+    <line class="arrow" x1="125" y1="85" x2="510" y2="85" marker-end="url(#a-seq)"/>
+    <text x="320" y="74" text-anchor="middle" class="small">GET /users/1</text>
+    <line class="arrow" x1="515" y1="125" x2="130" y2="125" marker-end="url(#a-seq)"/>
+    <text x="320" y="115" text-anchor="middle" class="small">status + headers &#8594; send().await returns Response</text>
+    <rect class="box box-accent" x="12" y="142" width="226" height="46" rx="8"/>
+    <text x="125" y="157" text-anchor="middle" class="small">Response { status, headers, body }</text>
+    <text x="125" y="174" text-anchor="middle" class="small muted">body is still unread</text>
+    <line class="arrow" x1="515" y1="222" x2="130" y2="222" marker-end="url(#a-seq)"/>
+    <text x="320" y="212" text-anchor="middle" class="small">body bytes &#8594; res.json().await consumes it</text>
+  </svg>
+  <figcaption>send().await stops at the headers; the body is fetched and decoded by a second await.</figcaption>
+</figure>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">src/main.rs:103-107</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-rust" data-mark="2-4">    // send() resolves once headers arrive; the body is read in a second await.
+<mark>    let res = client.get(format!("{base}/users/1")).send().await?;</mark>
+<mark>    println!("status: {}", res.status());</mark>
+<mark>    let user: User = res.json().await?;</mark>
+    println!("json: {user:?}");</code></pre>
+</figure>
+          <ul>
+            <li><code>send().await</code> can fail (connection, timeout) and yields a <code>Response</code> carrying status, headers, and an unread body stream.</li>
+            <li><code>.json()</code>, <code>.text()</code>, and <code>.bytes()</code> are the second await: they read and decode the body and can fail with body/decode errors even though <code>send()</code> succeeded.</li>
+            <li>The body is one-shot. After <code>.text()</code> the body is gone, so you cannot also call <code>.json()</code>; pick one decoder (or collect bytes once and parse them yourself).</li>
+            <li>Because the body is untouched until you read it, you can inspect <code>status()</code> first and drop the response to avoid downloading a body you do not need.</li>
+          </ul>
+
+        </section>
+
+        <section id="concept-builder">
+          <h2>3. The builder encodes the request</h2>
+          <p>A method, URL, query string, headers, and body together define a request. reqwest's <code>RequestBuilder</code> lets you attach each piece with a chained call, and it handles the error-prone parts &#8212; percent-encoding query values, serializing a body, and setting its content type.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 660 170" role="img" aria-label="Builder chain from get to send">
+    <defs>
+      <marker id="a-build" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)"/>
+      </marker>
+    </defs>
+    <rect class="box box-accent" x="10" y="42" width="125" height="48" rx="8"/>
+    <text x="72" y="66" text-anchor="middle" dominant-baseline="middle" class="small">.get(url)</text>
+    <rect class="box" x="165" y="42" width="135" height="48" rx="8"/>
+    <text x="232" y="66" text-anchor="middle" dominant-baseline="middle" class="small">.query(&amp;[...])</text>
+    <rect class="box" x="330" y="42" width="135" height="48" rx="8"/>
+    <text x="397" y="66" text-anchor="middle" dominant-baseline="middle" class="small">.header("X-&#8230;", v)</text>
+    <rect class="box box-accent" x="495" y="42" width="150" height="48" rx="8"/>
+    <text x="570" y="66" text-anchor="middle" dominant-baseline="middle" class="small">.send().await</text>
+    <line class="arrow" x1="135" y1="66" x2="160" y2="66" marker-end="url(#a-build)"/>
+    <line class="arrow" x1="300" y1="66" x2="325" y2="66" marker-end="url(#a-build)"/>
+    <line class="arrow" x1="465" y1="66" x2="490" y2="66" marker-end="url(#a-build)"/>
+    <text x="330" y="122" text-anchor="middle" class="small">each call attaches an option and encodes its value</text>
+    <text x="330" y="146" text-anchor="middle" class="small muted">no I/O happens until .send()</text>
+  </svg>
+  <figcaption>The builder turns request options into an encoded request; only send() touches the network.</figcaption>
+</figure>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">src/main.rs:109-122</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-rust" data-mark="4,11">    // Builder layers options; query/header/body are encoded for you.
+    let res = client
+        .get(format!("{base}/query"))
+<mark>        .query(&amp;[("verbose", "true")])</mark>
+        .send()
+        .await?;
+    println!("query: {}", res.text().await?);
+
+    let res = client
+        .get(format!("{base}/headers"))
+<mark>        .header("X-Demo", "42")</mark>
+        .send()
+        .await?;
+    println!("headers: {}", res.text().await?);</code></pre>
+</figure>
+          <ul>
+            <li><code>.query(&amp;[("verbose", "true")])</code> appends <code>?verbose=true</code> with proper percent-encoding, so you never hand-concatenate a URL from untrusted strings.</li>
+            <li><code>.header("X-Demo", "42")</code> attaches a header; the <code>/query</code> and <code>/headers</code> echo endpoints show what the server actually received.</li>
+            <li>The entry point chooses the method (<code>.get</code>, <code>.post</code>, ...) and the body helper chooses the encoding (<code>.json(&amp;v)</code> also sets <code>Content-Type: application/json</code>).</li>
+            <li>Each call consumes and returns the builder, so options form a pipeline. Builder options are per-request; they never mutate the shared <code>Client</code>.</li>
+          </ul>
+
+        </section>
+
+        <section id="concept-json">
+          <h2>4. JSON is serde on the body</h2>
+          <p>JSON support in reqwest is serde wired into request and response bodies. There is no separate JSON client API: the Rust type you name decides the shape, and the optional <code>json</code> feature supplies the glue.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 620 150" role="img" aria-label="serde serialize and deserialize round trip">
+    <defs>
+      <marker id="a-json" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)"/>
+      </marker>
+    </defs>
+    <rect class="box" x="10" y="52" width="150" height="56" rx="8"/>
+    <text x="85" y="73" text-anchor="middle" dominant-baseline="middle" class="small">User { id, name }</text>
+    <text x="85" y="91" text-anchor="middle" dominant-baseline="middle" class="small muted">Rust value</text>
+    <rect class="box" x="240" y="52" width="140" height="56" rx="8"/>
+    <text x="310" y="73" text-anchor="middle" dominant-baseline="middle" class="small">{ "id": 1, ... }</text>
+    <text x="310" y="91" text-anchor="middle" dominant-baseline="middle" class="small muted">JSON bytes</text>
+    <rect class="box" x="460" y="52" width="150" height="56" rx="8"/>
+    <text x="535" y="73" text-anchor="middle" dominant-baseline="middle" class="small">User { id, name }</text>
+    <text x="535" y="91" text-anchor="middle" dominant-baseline="middle" class="small muted">Rust value</text>
+    <line class="arrow" x1="160" y1="80" x2="235" y2="80" marker-end="url(#a-json)"/>
+    <text x="198" y="42" text-anchor="middle" class="small">Serialize</text>
+    <line class="arrow" x1="380" y1="80" x2="455" y2="80" marker-end="url(#a-json)"/>
+    <text x="418" y="42" text-anchor="middle" class="small">Deserialize</text>
+    <text x="310" y="132" text-anchor="middle" class="small muted">.json(&#38;v) on the way out, .json::&lt;User&gt;() on the way in</text>
+  </svg>
+  <figcaption>serde drives both directions; parsing happens when the response body is consumed.</figcaption>
+</figure>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">src/main.rs:87-91</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-rust" data-mark="1-5"><mark>#[derive(Serialize, Deserialize, Debug)]</mark>
+<mark>struct User {</mark>
+<mark>    id: u32,</mark>
+<mark>    name: String,</mark>
+<mark>}</mark></code></pre>
+</figure>
+
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">src/main.rs:124-130</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-rust" data-mark="3,6">    let res = client
+        .post(format!("{base}/echo"))
+<mark>        .json(&amp;User { id: 2, name: "Grace".into() })</mark>
+        .send()
+        .await?;
+<mark>    let echoed: User = res.json().await?;</mark>
+    println!("echo: {echoed:?}");</code></pre>
+</figure>
+          <ul>
+            <li>Sending with <code>.json(&amp;value)</code> requires <code>Serialize</code>, sets <code>Content-Type: application/json</code>, and writes the serialized bytes as the body.</li>
+            <li>Receiving with <code>res.json::&lt;User&gt;().await</code> &#8212; or a typed <code>let echoed: User</code> &#8212; requires <code>DeserializeOwned</code> and parses the consumed body.</li>
+            <li>Deserialization errors (missing field, wrong type) belong to the body stage, not the HTTP stage: a 404 can still carry valid error JSON, and a 200 can carry JSON that does not match your struct.</li>
+            <li>The echo endpoint demonstrates symmetry: the same <code>User</code> goes out as JSON and comes back deserialized. Remember the <code>json</code> feature in <code>Cargo.toml</code>; it is not on by default in reqwest 0.13.</li>
+          </ul>
+
+        </section>
+
+        <section id="concept-status">
+          <h2>5. HTTP status is data, not a transport error</h2>
+          <p>A 404 or 500 means the server received the request and answered &#8212; the network exchange worked. reqwest therefore returns <code>Ok(Response)</code> from <code>send()</code> for any HTTP status. The status only becomes an <code>Err</code> if you opt in with <code>error_for_status()</code>.</p>
+          <table>
+            <thead>
+              <tr><th>What happened</th><th><code>send().await</code></th><th><code>error_for_status()</code></th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Cannot connect, DNS failure, timeout</td><td><code>Err(Error)</code></td><td>not reached</td></tr>
+              <tr><td>2xx response</td><td><code>Ok(Response)</code></td><td><code>Ok(Response)</code></td></tr>
+              <tr><td>4xx / 5xx response</td><td><code>Ok(Response)</code></td><td><code>Err(Error)</code> with <code>.status()</code></td></tr>
+              <tr><td>Body is not valid JSON</td><td>fails later at <code>.json().await</code></td><td>not relevant</td></tr>
+            </tbody>
+          </table>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">src/main.rs:132-136</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-rust" data-mark="2,4">    // A 404 is a successful transport exchange: send() returns Ok.
+<mark>    let res = client.get(format!("{base}/missing")).send().await?;</mark>
+    println!("404 send ok, status: {}", res.status());
+<mark>    let err = res.error_for_status().unwrap_err();</mark>
+    println!("error_for_status: status={:?}", err.status());</code></pre>
+</figure>
+          <ul>
+            <li>The status is metadata on a successful response: you can check it with <code>res.status().is_success()</code> before deciding how to read the body.</li>
+            <li><code>error_for_status()</code> consumes the response and returns an error carrying the status (<code>err.status() == Some(404)</code>). If you need the error body, read or clone it before calling it.</li>
+            <li>Transport failures and HTTP statuses are different layers; this is why putting <code>?</code> on <code>send()</code> alone does not turn a 404 into an error.</li>
+            <li><code>error_for_status()</code> treats 4xx and 5xx as errors; 3xx redirects are normally followed by the redirect policy before you ever see the response.</li>
+          </ul>
+
+        </section>
+
+        <section id="concept-timeout">
+          <h2>6. Timeouts are opt-in and errors are classified</h2>
+          <p>By default reqwest sets no total timeout, so a stalled server can hang a task indefinitely. Timeouts bound the whole exchange &#8212; connect, headers, and body &#8212; and can be set on the <code>Client</code> or overridden per request. Because a timeout is a transport failure, it arrives as <code>Err</code>, and reqwest's error type tells you why.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 195" role="img" aria-label="A 200 ms request timeout fires before a 2 s server delay">
+    <text x="30" y="24" class="small muted">Client baseline: .timeout(5 s) &#8212; overridden for one request</text>
+    <rect class="box box-accent" x="30" y="42" width="150" height="34" rx="7"/>
+    <text x="105" y="59" text-anchor="middle" dominant-baseline="middle" class="small">.timeout(200 ms)</text>
+    <line x1="180" y1="59" x2="180" y2="96" stroke="var(--accent)" stroke-width="1.8"/>
+    <circle cx="180" cy="96" r="4.5" fill="var(--accent)"/>
+    <text x="192" y="93" class="small">Err: is_timeout() = true</text>
+    <rect class="box" x="30" y="112" width="520" height="32" rx="7"/>
+    <text x="290" y="128" text-anchor="middle" dominant-baseline="middle" class="small">server handler sleeps 2 s before responding</text>
+    <line class="axis" x1="30" y1="164" x2="600" y2="164"/>
+    <text x="30" y="182" class="small muted">time &#8594;</text>
+    <text x="600" y="182" text-anchor="end" class="small muted">2 s</text>
+  </svg>
+  <figcaption>The per-request timeout aborts the exchange long before the 2 s handler answers.</figcaption>
+</figure>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">src/main.rs:138-148</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-rust" data-mark="4,9">    // Timeouts are opt-in; a per-request timeout overrides the Client's.
+    match client
+        .get(format!("{base}/slow"))
+<mark>        .timeout(Duration::from_millis(200))</mark>
+        .send()
+        .await
+    {
+        Ok(_) =&gt; println!("unexpected success"),
+<mark>        Err(e) if e.is_timeout() =&gt; println!("timed out: {e}"),</mark>
+        Err(e) =&gt; return Err(e.into()),
+    }</code></pre>
+</figure>
+          <ul>
+            <li><code>ClientBuilder::timeout(5s)</code> is the baseline for every request; <code>RequestBuilder::timeout(200ms)</code> overrides it for that one request without changing the client.</li>
+            <li>The timeout spans the whole request until the body finishes, not just the connection step, so a slow body can also trip it.</li>
+            <li><code>Error</code> classifies failures: <code>is_timeout()</code>, <code>is_connect()</code>, <code>is_body()</code>, <code>is_decode()</code>, and <code>is_request()</code> let you react differently. <code>.status()</code> is <code>Some</code> only for HTTP errors produced by <code>error_for_status()</code>.</li>
+            <li>The 200 ms timeout fires before the server's 2 s sleep finishes; the aborted connection is discarded, which is why the pool opened a second connection for the next request.</li>
+          </ul>
+
+        </section>
+
+        <section id="concept-stream">
+          <h2>7. Bodies can be streamed</h2>
+          <p><code>Response::bytes_stream()</code> exposes the body as a <code>Stream</code> of byte chunks as they arrive. Instead of waiting for the entire payload and holding it in memory, a loop can act on each piece &#8212; useful for large downloads, progress reporting, or data that trickles from the server.</p>
+<figure class="diagram">
+  <svg viewBox="0 0 640 200" role="img" aria-label="Streaming yields chunks as they arrive while text waits for the whole body">
+    <text x="14" y="42" class="small" font-weight="600">bytes_stream()</text>
+    <text x="610" y="24" text-anchor="end" class="small muted">time &#8594;</text>
+    <line class="axis" x1="125" y1="62" x2="610" y2="62"/>
+    <rect class="box box-accent" x="140" y="40" width="90" height="38" rx="7"/>
+    <text x="185" y="59" text-anchor="middle" dominant-baseline="middle" class="small">chunk-1</text>
+    <rect class="box box-accent" x="300" y="40" width="90" height="38" rx="7"/>
+    <text x="345" y="59" text-anchor="middle" dominant-baseline="middle" class="small">chunk-2</text>
+    <rect class="box box-accent" x="460" y="40" width="90" height="38" rx="7"/>
+    <text x="505" y="59" text-anchor="middle" dominant-baseline="middle" class="small">chunk-3</text>
+    <text x="360" y="100" text-anchor="middle" class="small">each item is a Result&lt;Bytes&gt;, printed as soon as it arrives</text>
+    <text x="14" y="142" class="small" font-weight="600">.text()</text>
+    <rect class="box" x="125" y="122" width="480" height="38" rx="7"/>
+    <text x="365" y="141" text-anchor="middle" dominant-baseline="middle" class="small">waits for the entire body, then returns one String</text>
+    <text x="360" y="182" text-anchor="middle" class="small muted">buffered readers stay empty until the last byte</text>
+  </svg>
+  <figcaption>Streaming exposes transport chunks; buffered readers wait for the complete payload.</figcaption>
+</figure>
+<figure class="code">
+  <figcaption class="code-head"><span class="code-label">src/main.rs:150-158</span><button class="copy" type="button">Copy</button></figcaption>
+  <pre><code class="language-rust" data-mark="6-8">    // Bodies can be streamed chunk by chunk instead of buffered whole.
+    let mut stream = client
+        .get(format!("{base}/stream"))
+        .send()
+        .await?
+<mark>        .bytes_stream();</mark>
+<mark>    while let Some(chunk) = stream.next().await {</mark>
+<mark>        println!("stream: {:?}", String::from_utf8_lossy(&amp;chunk?));</mark>
+    }</code></pre>
+</figure>
+          <ul>
+            <li>Streaming needs the optional <code>stream</code> feature and <code>futures_util::StreamExt</code> in scope so you can call <code>.next().await</code>.</li>
+            <li>Each item is <code>Result&lt;Bytes, reqwest::Error&gt;</code>: headers already succeeded, but the connection can still break partway through the body.</li>
+            <li>Chunk boundaries follow transport framing, not message boundaries. A line or record can be split across chunks, so buffer and split yourself when framing matters.</li>
+            <li>Contrast with <code>.text()</code>/<code>.json()</code>, which wait for and buffer the whole body; dropping the stream stops consuming and cancels the rest of the download.</li>
+          </ul>
+
+        </section>
+
+        <section id="pitfalls">
+          <h2>Common pitfalls</h2>
+          <ul>
+            <li><strong>Creating a new <code>Client</code> per request.</strong> You lose connection pooling and TLS session reuse, and every request pays setup cost. Build one and share it (clone or <code>&amp;Client</code>).</li>
+            <li><strong>Treating <code>send().await?</code> as &ldquo;the request succeeded.&rdquo;</strong> It only means a response arrived. Use <code>error_for_status()</code> or check <code>status()</code> for 4xx/5xx.</li>
+            <li><strong>Reading the body twice.</strong> The body is consumed once; calling <code>.text()</code> and then <code>.json()</code> cannot work. Choose the decoder, or collect bytes once.</li>
+            <li><strong>Expecting <code>.json()</code> to reject error statuses.</strong> It does not inspect the status; it tries to parse whatever body arrived. Pair it with <code>error_for_status()</code>.</li>
+            <li><strong>Forgetting the second await.</strong> <code>send().await?</code> alone leaves the body unread; dropping the <code>Response</code> cancels the download.</li>
+            <li><strong>Assuming a timeout exists by default.</strong> There is no total timeout unless you configure one on the client or request.</li>
+            <li><strong>Missing Cargo features.</strong> In reqwest 0.13 the defaults are <code>default-tls</code>, <code>charset</code>, <code>http2</code>, and <code>system-proxy</code>. Without <code>json</code>, <code>query</code>, or <code>stream</code>, the corresponding methods do not exist at compile time.</li>
+            <li><strong>Hand-building query strings.</strong> Concatenating values into a URL skips percent-encoding; use <code>.query()</code>.</li>
+            <li><strong>Mixing blocking and async.</strong> <code>reqwest::blocking</code> is a separate feature and API that blocks its thread; do not call it from inside an async runtime. Use the async <code>Client</code> there.</li>
+          </ul>
+
+        </section>
+
+        <section id="takeaways">
+          <h2>Key Takeaways</h2>
+          <p>reqwest models HTTP in layers rather than hiding them: one pooled <code>Client</code> owns configuration and connections, a request is assembled and encoded by a builder, and the response arrives in two stages &#8212; status and headers first, then a one-shot body. Keep the layers straight: transport failures such as timeouts are <code>Err</code>, HTTP statuses are ordinary data until <code>error_for_status()</code> turns them into errors, and body decoding or streaming errors appear when you finally read the body. Reuse one client, set explicit timeouts, and choose buffered or streamed body handling to fit the response.</p>
+
+        </section>
+      </main>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/prism.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-rust.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+    <script>
+      // Copy buttons: copy the raw code text, with a selection fallback.
+      document.querySelectorAll(".copy").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          var code = btn.closest(".code").querySelector("code");
+          var text = code.textContent;
+          var done = function (label) {
+            var old = btn.textContent;
+            btn.textContent = label;
+            setTimeout(function () { btn.textContent = old; }, 1200);
+          };
+          try {
+            await navigator.clipboard.writeText(text);
+            done("Copied");
+          } catch (e) {
+            var range = document.createRange();
+            range.selectNodeContents(code);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            try {
+              document.execCommand("copy");
+              done("Copied");
+            } catch (err) {
+              done("Press Ctrl+C");
+            }
+          }
+        });
+      });
+
+      // Theme toggle with localStorage persistence.
+      (function () {
+        var root = document.documentElement;
+        var btn = document.getElementById("theme-toggle");
+        function currentTheme() {
+          var explicit = root.getAttribute("data-theme");
+          if (explicit) return explicit;
+          return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        }
+        function apply(theme) {
+          root.setAttribute("data-theme", theme);
+          btn.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+        }
+        apply(currentTheme());
+        btn.addEventListener("click", function () {
+          var next = currentTheme() === "dark" ? "light" : "dark";
+          try { localStorage.setItem("theme", next); } catch (e) {}
+          apply(next);
+        });
+      })();
+
+      // Highlight with Prism (manual mode), then re-apply <mark> to key lines.
+      // Snippets carry data-mark="1-3,7" (1-based lines relative to the snippet).
+      function applyLineMarks(codeEl) {
+        var spec = codeEl.getAttribute("data-mark");
+        if (!spec) return;
+        var marked = new Set();
+        spec.split(",").forEach(function (part) {
+          var bits = part.split("-").map(Number);
+          var a = bits[0];
+          var b = bits.length > 1 ? bits[1] : a;
+          for (var i = a; i <= b; i++) marked.add(i);
+        });
+        var walker = document.createTreeWalker(codeEl, NodeFilter.SHOW_TEXT);
+        var nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        var line = 1;
+        nodes.forEach(function (node) {
+          var segments = node.textContent.split("\n");
+          var frag = document.createDocumentFragment();
+          segments.forEach(function (seg, idx) {
+            if (seg.length) {
+              if (marked.has(line)) {
+                var m = document.createElement("mark");
+                m.textContent = seg;
+                frag.appendChild(m);
+              } else {
+                frag.appendChild(document.createTextNode(seg));
+              }
+            }
+            if (idx < segments.length - 1) {
+              frag.appendChild(document.createTextNode("\n"));
+              line++;
+            }
+          });
+          node.parentNode.replaceChild(frag, node);
+        });
+      }
+      document.querySelectorAll("pre code").forEach(function (code) {
+        var langMatch = code.className.match(/language-([\w-]+)/);
+        var lang = langMatch ? langMatch[1] : null;
+        if (lang && window.Prism && Prism.languages && Prism.languages[lang]) {
+          code.innerHTML = Prism.highlight(code.textContent, Prism.languages[lang], lang);
+        }
+        applyLineMarks(code);
+      });
+    </script>
+  </body>
+</html>
