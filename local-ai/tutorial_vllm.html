@@ -1,0 +1,1499 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>vLLM — Tutorial</title>
+    <script>
+      // Set the theme before first paint to avoid a flash.
+      try {
+        var saved = localStorage.getItem("theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (e) {}
+    </script>
+    <style>
+:root {
+  color-scheme: light;
+  --bg: #fdf6e3;
+  --bg-alt: #eee8d5;
+  --bg-code: #f4eedb;
+  --panel: #f7f1de;
+  --text: #586e75;
+  --heading: #073642;
+  --muted: #657b83;
+  --border: #d9d0b8;
+  --accent: #268bd2;
+  --accent-soft: rgba(38, 139, 210, 0.13);
+  --cyan-soft: rgba(42, 161, 152, 0.14);
+  --orange-soft: rgba(203, 75, 22, 0.13);
+  --mark-bg: rgba(181, 137, 0, 0.32);
+  --blue: #268bd2;
+  --cyan: #2aa198;
+  --green: #859900;
+  --yellow: #b58900;
+  --orange: #cb4b16;
+  --red: #dc322f;
+  --magenta: #d33682;
+  --violet: #6c71c4;
+  --tok-comment: #93a1a1;
+  --tok-punct: #657b83;
+  --tok-keyword: #268bd2;
+  --tok-string: #2aa198;
+  --tok-number: #cb4b16;
+  --tok-function: #859900;
+  --tok-builtin: #6c71c4;
+  --tok-variable: #b58900;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #002b36;
+  --bg-alt: #073642;
+  --bg-code: #073642;
+  --panel: #073642;
+  --text: #93a1a1;
+  --heading: #eee8d5;
+  --muted: #839496;
+  --border: #17505f;
+  --accent: #68b8e8;
+  --accent-soft: rgba(38, 139, 210, 0.22);
+  --cyan-soft: rgba(42, 161, 152, 0.22);
+  --orange-soft: rgba(203, 75, 22, 0.22);
+  --mark-bg: rgba(181, 137, 0, 0.38);
+  --blue: #68b8e8;
+  --cyan: #4fc1b7;
+  --green: #b5d45a;
+  --yellow: #e0b341;
+  --orange: #e07b4f;
+  --red: #ef6b68;
+  --magenta: #e57ab3;
+  --violet: #9da3e8;
+  --tok-comment: #657b83;
+  --tok-punct: #93a1a1;
+  --tok-keyword: #68b8e8;
+  --tok-string: #4fc1b7;
+  --tok-number: #e07b4f;
+  --tok-function: #b5d45a;
+  --tok-builtin: #9da3e8;
+  --tok-variable: #e0b341;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #002b36;
+    --bg-alt: #073642;
+    --bg-code: #073642;
+    --panel: #073642;
+    --text: #93a1a1;
+    --heading: #eee8d5;
+    --muted: #839496;
+    --border: #17505f;
+    --accent: #68b8e8;
+    --accent-soft: rgba(38, 139, 210, 0.22);
+    --cyan-soft: rgba(42, 161, 152, 0.22);
+    --orange-soft: rgba(203, 75, 22, 0.22);
+    --mark-bg: rgba(181, 137, 0, 0.38);
+    --blue: #68b8e8;
+    --cyan: #4fc1b7;
+    --green: #b5d45a;
+    --yellow: #e0b341;
+    --orange: #e07b4f;
+    --red: #ef6b68;
+    --magenta: #e57ab3;
+    --violet: #9da3e8;
+    --tok-comment: #657b83;
+    --tok-punct: #93a1a1;
+    --tok-keyword: #68b8e8;
+    --tok-string: #4fc1b7;
+    --tok-number: #e07b4f;
+    --tok-function: #b5d45a;
+    --tok-builtin: #9da3e8;
+    --tok-variable: #e0b341;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.wrap {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 2rem;
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.sidebar {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 1rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.sidebar h2 {
+  margin: 0 0 0.75rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+#theme-toggle {
+  width: 100%;
+  margin-bottom: 0.9rem;
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--heading);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+#theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+.sidebar nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sidebar nav li { margin: 0.15rem 0; }
+.sidebar nav a {
+  display: block;
+  padding: 0.25rem 0.4rem;
+  border-radius: 5px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+.sidebar nav a:hover { background: var(--accent-soft); color: var(--accent); }
+.sidebar nav .nav-sub { padding-left: 0.8rem; font-size: 0.82rem; color: var(--muted); }
+
+main { max-width: 840px; min-width: 0; }
+
+header h1 {
+  margin: 0.2rem 0 0.4rem;
+  color: var(--heading);
+  font-size: 2.1rem;
+  line-height: 1.2;
+}
+header .summary { margin: 0 0 1rem; color: var(--muted); font-size: 1.05rem; }
+
+h2 {
+  margin: 2.2rem 0 0.7rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--heading);
+  font-size: 1.4rem;
+  line-height: 1.3;
+}
+h3 {
+  margin: 1.4rem 0 0.4rem;
+  color: var(--heading);
+  font-size: 1.08rem;
+}
+p { margin: 0.6rem 0; }
+ul, ol { margin: 0.5rem 0 0.8rem; padding-left: 1.4rem; }
+li { margin: 0.35rem 0; }
+strong { color: var(--heading); }
+a { color: var(--accent); }
+
+:not(pre) > code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.88em;
+  padding: 0.1em 0.35em;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.code-wrap {
+  margin: 1rem 0;
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  break-inside: avoid;
+}
+.code-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.7rem;
+  background: var(--bg-alt);
+  border-bottom: 1px solid var(--border);
+}
+.code-label {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+}
+.copy-btn {
+  flex: none;
+  padding: 0.16rem 0.6rem;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+pre {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  tab-size: 4;
+}
+pre code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  background: none;
+  border: 0;
+  padding: 0;
+  white-space: pre;
+}
+
+mark {
+  background: var(--mark-bg);
+  color: inherit;
+  padding: 0.05em 0;
+  border-radius: 2px;
+}
+
+figure {
+  margin: 1.2rem 0;
+  padding: 0.85rem 0.85rem 0.65rem;
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  break-inside: avoid;
+}
+.diagram { display: block; width: 100%; height: auto; }
+figcaption {
+  margin-top: 0.55rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+  text-align: center;
+}
+.box { fill: var(--bg); stroke: var(--border); stroke-width: 1.5; }
+.box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.box-cyan { fill: var(--cyan-soft); stroke: var(--cyan); stroke-width: 1.5; }
+.box-warn { fill: var(--orange-soft); stroke: var(--orange); stroke-width: 1.5; }
+.box-muted { fill: var(--bg); stroke: var(--border); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.line-base { stroke: var(--border); stroke-width: 1.5; }
+.arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+.arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrow-accent); }
+.svg-label { font-size: 13px; font-weight: 700; fill: var(--heading); }
+.svg-small { font-size: 11px; fill: var(--muted); }
+.svg-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; fill: var(--text); }
+.svg-token { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9px; fill: var(--muted); }
+
+.callout {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--accent-soft);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  break-inside: avoid;
+}
+.callout.warn {
+  background: var(--orange-soft);
+  border-left-color: var(--orange);
+}
+
+table {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  break-inside: avoid;
+}
+th, td {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+th { background: var(--bg-alt); color: var(--heading); }
+td code, th code { white-space: nowrap; }
+
+.section-lead { color: var(--muted); }
+.snippet-note { font-size: 0.84rem; color: var(--muted); margin: -0.5rem 0 0.8rem; }
+.pitfalls li { margin: 0.55rem 0; }
+
+/* Prism token colors follow the Solarized variables in both themes. */
+.token.comment, .token.prolog, .token.doctype, .token.cdata { color: var(--tok-comment); font-style: italic; }
+.token.punctuation { color: var(--tok-punct); }
+.token.property, .token.tag, .token.constant, .token.symbol, .token.deleted { color: var(--magenta); }
+.token.boolean, .token.number { color: var(--tok-number); }
+.token.selector, .token.attr-name, .token.string, .token.char, .token.inserted { color: var(--tok-string); }
+.token.operator, .token.entity, .token.url { color: var(--green); }
+.token.atrule, .token.attr-value, .token.keyword { color: var(--tok-keyword); }
+.token.function, .token.class-name { color: var(--tok-function); }
+.token.builtin { color: var(--tok-builtin); }
+.token.variable { color: var(--tok-variable); }
+.token.regex, .token.important { color: var(--orange); }
+
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: 1fr; gap: 1rem; padding: 1rem; }
+  .sidebar {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  .sidebar nav ul { columns: 2; column-gap: 1rem; }
+  main { max-width: 100%; }
+}
+
+@media print {
+  :root,
+  :root[data-theme="dark"],
+  :root[data-theme="light"],
+  :root:not([data-theme="light"]) {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-alt: #f6f6f6;
+    --bg-code: #f7f7f7;
+    --panel: #ffffff;
+    --text: #111111;
+    --heading: #000000;
+    --muted: #444444;
+    --border: #cccccc;
+    --accent: #0645ad;
+    --accent-soft: #f0f4fa;
+    --cyan-soft: #eef8f7;
+    --orange-soft: #fdf3ee;
+    --mark-bg: #fff2a8;
+    --blue: #0645ad;
+    --cyan: #006b66;
+    --green: #2f5d00;
+    --yellow: #6b5200;
+    --orange: #9a3300;
+    --red: #a00000;
+    --magenta: #8a0055;
+    --violet: #3b3f99;
+    --tok-comment: #555555;
+    --tok-punct: #333333;
+    --tok-keyword: #0645ad;
+    --tok-string: #006b66;
+    --tok-number: #9a3300;
+    --tok-function: #2f5d00;
+    --tok-builtin: #3b3f99;
+    --tok-variable: #6b5200;
+  }
+  body { font-size: 11pt; background: #fff; color: #111; }
+  .wrap { display: block; max-width: none; padding: 0; }
+  main { max-width: none; }
+  .sidebar, .copy-btn, .no-print { display: none !important; }
+  a { color: #0645ad; text-decoration: underline; }
+  pre, figure, table, .callout, .code-wrap { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .code-wrap { border-color: #bbb; }
+  .code-head { background: #eee; }
+}
+</style>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,4 L0,8 z" fill="var(--muted)"></path>
+    </marker>
+    <marker id="arrow-accent" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,4 L0,8 z" fill="var(--accent)"></path>
+    </marker>
+  </defs>
+</svg>
+    <div class="wrap">
+      <aside class="sidebar">
+        <button id="theme-toggle" type="button">Dark theme</button>
+        <nav aria-label="Table of contents">
+          <h2>On this page</h2>
+          <ul>
+            <li><a href="#how-to-use">How to Use</a></li>
+            <li><a href="#what-you-learn">What You'll Learn</a></li>
+            <li><a href="#example">The Example</a></li>
+            <li><a href="#engine-kv-cache">1. Engine &amp; KV cache</a></li>
+            <li><a href="#offline-batching">2. Offline batching</a></li>
+            <li><a href="#prefill-decode">3. Prefill vs decode</a></li>
+            <li><a href="#continuous-batching">4. Continuous batching</a></li>
+            <li><a href="#prefix-caching">5. Prefix caching</a></li>
+            <li><a href="#metrics">6. Metrics</a></li>
+            <li><a href="#openai-server">7. OpenAI-compatible server</a></li>
+            <li><a href="#streaming">8. Streaming &amp; concurrency</a></li>
+            <li><a href="#pitfalls">Common pitfalls</a></li>
+            <li><a href="#takeaways">Key Takeaways</a></li>
+          </ul>
+        </nav>
+      </aside>
+      <main>
+        <header>
+          <h1>vLLM: High-Throughput LLM Serving</h1>
+          <p class="summary">A runnable tour of vLLM 0.36: offline batching, paged KV cache, continuous batching, prefix caching, metrics, and an OpenAI-compatible streaming server.</p>
+        </header>
+
+        <section id="how-to-use">
+          <h2>How to Use</h2>
+          <p>You need Linux, an NVIDIA GPU (compute capability 7.5 or newer), a CUDA 13-capable driver for the vLLM 0.36 wheel, and <code>uv</code>. The example downloads <code>Qwen/Qwen3-0.6B</code> (~1.5&nbsp;GB) on first run. It runs the offline engine in a child process, then starts <code>vllm serve</code> on port 8001 and shuts it down automatically.</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">setup (run in a new directory)</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-bash">mkdir vllm-tour &amp;&amp; cd vllm-tour
+uv init --python 3.12 --managed-python
+uv add vllm==0.36.0 openai==3.77.0
+# replace the generated main.py with the example code below
+uv run main.py</code></pre>
+</div>
+          <p>After <code>uv init</code> creates the project, replace its placeholder <code>main.py</code> with the full example in <a href="#example">The Example</a>, then run:</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">run</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-bash">uv run main.py</code></pre>
+</div>
+          <p>Expect the following shape of output (timings and generated text vary by GPU):</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">expected output (abridged)</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-text">=== 1. Batched offline generation ===
+  'The capital of France is' -&gt; ' Paris. ...' [length]
+  ...
+=== 2. Prefill vs decode: one batch, different lengths ===
+  tokens=  8 finish= 0.062s ttft= 0.017s reason=length
+  tokens= 64 finish= 0.421s ttft= 0.017s reason=length
+  tokens=  8 finish= 0.062s ttft= 0.017s reason=length
+  tokens= 64 finish= 0.426s ttft= 0.024s reason=length
+
+=== 3. Prefix caching: reuse KV blocks for a shared prefix ===
+  first  request:   0 cached / 154 prompt tokens
+  second request: 128 cached / 154 prompt tokens
+
+=== 4. Engine metrics snapshot ===
+  vllm:kv_cache_usage_perc = 0.0
+  vllm:prefix_cache_queries = 374
+  vllm:prefix_cache_hits = 128
+  vllm:prompt_tokens = 374
+  vllm:generation_tokens = 240
+
+=== 5. OpenAI-compatible server: cached prompt tokens ===
+  first  request: 0 cached tokens
+  second request: 192 cached tokens
+  answer: 'The second rule is: **Cite sources before answering.**'
+
+=== 6. Concurrent streaming requests (continuous batching) ===
+  req 0: ttft=0.059s done=0.164s chunks=16
+  req 1: ttft=0.044s done=0.195s chunks=23
+  req 2: ttft=0.043s done=0.174s chunks=20
+  req 3: ttft=0.043s done=0.208s chunks=25
+  wall time=0.241s, max running requests=4
+
+=== 7. Server metrics ===
+  vllm:prefix_cache_queries_total = 1456.0
+  vllm:prefix_cache_hits_total = 960.0
+  vllm:request_success_total = 6.0</code></pre>
+</div>
+          <h3>What to observe</h3>
+          <ul>
+            <li><strong>Section 3:</strong> the first request reports <code>0 cached</code> tokens; the second, whose prompt shares a long prefix, reports <code>128 cached / 154</code>. Section 5 shows the same effect over HTTP: <code>0</code> &rarr; <code>192 cached tokens</code>.</li>
+            <li><strong>Section 2:</strong> in one batch, the 8-token requests finish at ~0.06&nbsp;s while the 64-token requests finish at ~0.42&nbsp;s &mdash; short requests do not wait for long ones to finish.</li>
+            <li><strong>Section 6:</strong> four concurrent streams overlap; polling <code>/metrics</code> catches <code>vllm:num_requests_running</code> at 4, and wall time is about the slowest stream, not their sum.</li>
+            <li><strong>Startup logs:</strong> although the script silences the server subprocess, the offline engine prints <code>GPU KV cache size: ... tokens</code>, <code>Maximum concurrency for 512 tokens per request: ...</code>, and <code>N KV cache blocks</code>. On our test GPU (NVIDIA GB10, 119&nbsp;GiB) at <code>gpu_memory_utilization=0.35</code> this was 5,832 blocks / 373,248 tokens / 729&times; concurrency. Your numbers depend on GPU memory.</li>
+          </ul>
+          <div class="callout">
+            <strong>Why <code>TRITON_ATTN</code> and <code>--managed-python</code>?</strong> They make the example portable: the managed Python ships headers that Triton needs, and the Triton attention backend avoids precompiled FlashAttention kernels that can fail when the CUDA driver is older than the wheel's CUDA toolkit. On a newer driver you can drop <code>attention_backend="TRITON_ATTN"</code> / <code>--attention-backend TRITON_ATTN</code> and use the default. See <a href="#pitfalls">Common pitfalls</a>.
+          </div>
+        </section>
+
+        <section id="what-you-learn">
+          <h2>What You'll Learn</h2>
+          <ul>
+            <li>How <code>LLM</code> budgets GPU memory and creates an automatically sized, block-based KV-cache pool.</li>
+            <li>What PagedAttention does: per-request logical block tables map to non-contiguous physical KV blocks.</li>
+            <li>How batched offline inference works with <code>llm.generate</code> and how <code>SamplingParams</code> controls decoding.</li>
+            <li>The difference between prefill and decode, and how to read TTFT and per-request timing metrics.</li>
+            <li>How continuous batching lets requests join and retire at every engine step instead of per batch.</li>
+            <li>How automatic prefix caching hashes full blocks and reuses KV cache for shared prompt prefixes.</li>
+            <li>How to read offline <code>llm.get_metrics()</code> snapshots and the server's Prometheus <code>/metrics</code> endpoint.</li>
+            <li>How to serve a model with <code>vllm serve</code>, call it through the OpenAI SDK, and stream concurrent requests.</li>
+          </ul>
+        </section>
+
+        <section id="example">
+          <h2>The Example</h2>
+          <p>Save this as <code>main.py</code>. It is self-contained: sections 1&ndash;4 run offline in a child process, and sections 5&ndash;7 start an OpenAI-compatible server, exercise streaming and prefix caching over HTTP, and print server metrics.</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">setup</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-bash">mkdir vllm-tour &amp;&amp; cd vllm-tour
+uv init --python 3.12 --managed-python
+uv add vllm==0.36.0 openai==3.77.0
+# replace the generated main.py with the example code below
+uv run main.py</code></pre>
+</div>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">"""A hands-on vLLM tour: offline batching, prefix caching, and an OpenAI-compatible server."""
+import asyncio
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+
+MODEL = "Qwen/Qwen3-0.6B"
+PORT = 8001
+BASE_URL = f"http://127.0.0.1:{PORT}/v1"
+
+
+def run_offline():
+    from vllm import LLM, SamplingParams
+
+    llm = LLM(
+        model=MODEL,
+        max_model_len=512,
+        max_num_seqs=4,
+        gpu_memory_utilization=0.35,
+        enforce_eager=True,
+        enable_prefix_caching=True,
+        attention_backend="TRITON_ATTN",
+        disable_log_stats=False,
+    )
+
+    print("\n=== 1. Batched offline generation ===")
+    prompts = [
+        "The capital of France is",
+        "The chemical symbol for gold is",
+        "The largest planet in the solar system is",
+        "The boiling point of water at sea level is",
+    ]
+    outputs = llm.generate(prompts, SamplingParams(temperature=0, max_tokens=16), use_tqdm=False)
+    for out in outputs:
+        print(f"  {out.prompt!r} -&gt; {out.outputs[0].text!r} [{out.outputs[0].finish_reason}]")
+
+    print("\n=== 2. Prefill vs decode: one batch, different lengths ===")
+    prompts = [
+        "Write a short sentence about the sun:",
+        "Write a detailed paragraph about the solar system and its planets:",
+        "Write a short sentence about the moon:",
+        "Write a detailed paragraph about the history of astronomy:",
+    ]
+    params = [
+        SamplingParams(temperature=0, max_tokens=8),
+        SamplingParams(temperature=0, max_tokens=64),
+        SamplingParams(temperature=0, max_tokens=8),
+        SamplingParams(temperature=0, max_tokens=64),
+    ]
+    outputs = llm.generate(prompts, params, use_tqdm=False)
+    t0 = min(o.metrics.queued_ts for o in outputs)
+    for out in outputs:
+        m = out.metrics
+        print(
+            f"  tokens={len(out.outputs[0].token_ids):3d} "
+            f"finish={m.last_token_ts - t0:6.3f}s "
+            f"ttft={m.first_token_latency:6.3f}s "
+            f"reason={out.outputs[0].finish_reason}"
+        )
+
+    print("\n=== 3. Prefix caching: reuse KV blocks for a shared prefix ===")
+    shared_prefix = "You are a meticulous librarian. " + "Rule: cite sources before answering. " * 20
+    params = SamplingParams(temperature=0, max_tokens=16)
+    cold = llm.generate([shared_prefix + "Question: What is the first rule?"], params, use_tqdm=False)[0]
+    warm = llm.generate([shared_prefix + "Question: What is the second rule?"], params, use_tqdm=False)[0]
+    print(f"  first  request: {cold.num_cached_tokens:3d} cached / {len(cold.prompt_token_ids)} prompt tokens")
+    print(f"  second request: {warm.num_cached_tokens:3d} cached / {len(warm.prompt_token_ids)} prompt tokens")
+
+    print("\n=== 4. Engine metrics snapshot ===")
+    wanted = {
+        "vllm:prefix_cache_hits",
+        "vllm:prefix_cache_queries",
+        "vllm:prompt_tokens",
+        "vllm:generation_tokens",
+        "vllm:kv_cache_usage_perc",
+    }
+    for metric in llm.get_metrics():
+        if metric.name in wanted:
+            print(f"  {metric.name} = {metric.value}")
+
+
+def fetch(url: str) -&gt; str:
+    with urllib.request.urlopen(url, timeout=2) as response:
+        return response.read().decode()
+
+
+def wait_until_ready(server: subprocess.Popen) -&gt; None:
+    deadline = time.time() + 180
+    while time.time() &lt; deadline:
+        if server.poll() is not None:
+            raise RuntimeError(f"vLLM server exited with code {server.returncode}")
+        try:
+            if urllib.request.urlopen(f"http://127.0.0.1:{PORT}/health", timeout=1).status == 200:
+                return
+        except Exception:
+            time.sleep(0.5)
+    raise TimeoutError("vLLM server did not become ready in 180s")
+
+
+async def run_online() -&gt; None:
+    from openai import AsyncOpenAI, OpenAI
+
+    vllm_bin = os.path.join(os.path.dirname(sys.executable), "vllm")
+    cmd = [
+        vllm_bin, "serve", MODEL,
+        "--port", str(PORT),
+        "--max-model-len", "512",
+        "--max-num-seqs", "4",
+        "--gpu-memory-utilization", "0.35",
+        "--enforce-eager",
+        "--enable-prefix-caching",
+        "--enable-prompt-tokens-details",
+        "--attention-backend", "TRITON_ATTN",
+    ]
+    server = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        wait_until_ready(server)
+        shared = "You are a meticulous librarian. " + "Rule: cite sources before answering. " * 30
+
+        def messages(question: str) -&gt; list[dict]:
+            return [
+                {"role": "system", "content": shared},
+                {"role": "user", "content": question},
+            ]
+
+        client = OpenAI(base_url=BASE_URL, api_key="EMPTY")
+        thinking = {"chat_template_kwargs": {"enable_thinking": False}}
+        print("\n=== 5. OpenAI-compatible server: cached prompt tokens ===")
+        first = client.chat.completions.create(
+            model=MODEL, messages=messages("What is the first rule?"),
+            temperature=0, max_tokens=16, extra_body=thinking,
+        )
+        second = client.chat.completions.create(
+            model=MODEL, messages=messages("What is the second rule?"),
+            temperature=0, max_tokens=16, extra_body=thinking,
+        )
+        print(f"  first  request: {first.usage.prompt_tokens_details.cached_tokens} cached tokens")
+        print(f"  second request: {second.usage.prompt_tokens_details.cached_tokens} cached tokens")
+        print(f"  answer: {second.choices[0].message.content!r}")
+
+        client.close()
+
+        print("\n=== 6. Concurrent streaming requests (continuous batching) ===")
+        aclient = AsyncOpenAI(base_url=BASE_URL, api_key="EMPTY")
+
+        async def stream_one(i: int, max_tokens: int) -&gt; dict:
+            start = time.perf_counter()
+            stream = await aclient.chat.completions.create(
+                model=MODEL,
+                messages=messages(f"Write a sentence about language model number {i}."),
+                temperature=0, max_tokens=max_tokens, stream=True, extra_body=thinking,
+            )
+            first_at, pieces = None, 0
+            async for chunk in stream:
+                if chunk.choices and chunk.choices[0].delta.content:
+                    if first_at is None:
+                        first_at = time.perf_counter() - start
+                    pieces += 1
+            return {"req": i, "ttft": first_at, "done": time.perf_counter() - start, "chunks": pieces}
+
+        async def poll_running() -&gt; list[float]:
+            samples = []
+            while not stop.is_set():
+                try:
+                    text = await asyncio.to_thread(fetch, f"http://127.0.0.1:{PORT}/metrics")
+                    for line in text.splitlines():
+                        if line.startswith("vllm:num_requests_running"):
+                            samples.append(float(line.rsplit(" ", 1)[1]))
+                except Exception:
+                    pass
+                await asyncio.sleep(0.01)
+            return samples
+
+        stop = asyncio.Event()
+        poller = asyncio.create_task(poll_running())
+        wall_start = time.perf_counter()
+        results = await asyncio.gather(
+            *(stream_one(i, n) for i, n in enumerate([96, 192, 128, 160]))
+        )
+        stop.set()
+        samples = await poller
+        await aclient.close()
+        for r in results:
+            print(f"  req {r['req']}: ttft={r['ttft']:.3f}s done={r['done']:.3f}s chunks={r['chunks']}")
+        print(f"  wall time={time.perf_counter() - wall_start:.3f}s, max running requests={max(samples):.0f}")
+
+        print("\n=== 7. Server metrics ===")
+        metrics = fetch(f"http://127.0.0.1:{PORT}/metrics")
+        for line in metrics.splitlines():
+            if line.startswith(("vllm:prefix_cache_hits_total", "vllm:prefix_cache_queries_total")) or (
+                line.startswith("vllm:request_success_total") and not line.endswith(" 0.0")
+            ):
+                name, _, rest = line.partition("{")
+                print(f"  {name} = {rest.rsplit(' ', 1)[1]}")
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
+
+
+if __name__ == "__main__":
+    if "--offline" in sys.argv:
+        run_offline()
+        sys.exit(0)
+    subprocess.run([sys.executable, __file__, "--offline"], check=True)
+    asyncio.run(run_online())</code></pre>
+</div>
+        </section>
+
+        <section id="engine-kv-cache">
+          <h2>1. Engine startup, memory budget, and PagedAttention</h2>
+          <p class="section-lead">Why it matters: every vLLM deployment begins by splitting GPU memory between model weights and a paged KV-cache pool; these arguments decide how many tokens and concurrent requests fit.</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:17-26</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">    llm = LLM(
+        model=MODEL,
+        <mark>max_model_len=512,</mark>
+        <mark>max_num_seqs=4,</mark>
+        <mark>gpu_memory_utilization=0.35,</mark>
+        enforce_eager=True,
+        <mark>enable_prefix_caching=True,</mark>
+        <mark>attention_backend="TRITON_ATTN",</mark>
+        <mark>disable_log_stats=False,</mark>
+    )</code></pre>
+</div>
+          <p>The <code>LLM</code> constructor builds a v1 engine, loads weights (here bfloat16), profiles available GPU memory, and allocates what remains to KV cache:</p>
+          <ul>
+            <li><code>max_model_len=512</code> caps prompt + generated tokens for one request. Each request's KV need is bounded by this, so it also bounds memory per sequence.</li>
+            <li><code>gpu_memory_utilization=0.35</code> is a <em>fraction of total GPU memory</em> (not GiB). vLLM targets it for weights, activations, and KV cache; <code>max_num_seqs=4</code> caps how many sequences the scheduler runs in one step.</li>
+            <li><code>enforce_eager=True</code> skips torch.compile and CUDA graph capture so startup is quick and debuggable; production deployments usually leave it <code>False</code> for more throughput.</li>
+            <li><code>enable_prefix_caching=True</code> turns on block hashing and reuse (covered in section 5). <code>disable_log_stats=False</code> keeps statistics on so <code>llm.get_metrics()</code> works; <code>attention_backend="TRITON_ATTN"</code> selects the portable Triton attention kernel.</li>
+          </ul>
+          <p><strong>PagedAttention</strong> is why the KV cache is a pool rather than one tensor per request. The cache is split into fixed-size blocks (the engine resolves the block size; on our Qwen3-0.6B run it was 64 tokens per block: 5,832 blocks × 64 = 373,248 tokens). A request's KV cache is a list of logical blocks, and a per-request <em>block table</em> maps each logical block to any physical block in the GPU pool. Generation allocates a new physical block only when the previous one fills, so the only waste is the last partially filled block of each sequence. Blocks can also be shared by pointing two logical blocks at one physical block with a reference count &mdash; the mechanism behind beam search, parallel sampling, and prefix caching.</p>
+          <figure>
+<svg class="diagram" viewBox="0 0 760 260" role="img" aria-label="Block tables map logical KV blocks to non-contiguous physical blocks in a shared GPU pool.">
+  <text x="20" y="24" class="svg-label">Logical blocks (per request)</text>
+  <text x="410" y="24" class="svg-label">Physical KV cache (fixed-size block pool)</text>
+
+  <text x="20" y="52" class="svg-small">Request A block table</text>
+  <rect x="20" y="62" width="105" height="48" rx="6" class="box box-accent"></rect>
+  <text x="72" y="83" text-anchor="middle" class="svg-mono">L0 → P3</text>
+  <text x="72" y="100" text-anchor="middle" class="svg-small">tokens 0-63</text>
+  <rect x="135" y="62" width="105" height="48" rx="6" class="box box-accent"></rect>
+  <text x="187" y="83" text-anchor="middle" class="svg-mono">L1 → P0</text>
+  <text x="187" y="100" text-anchor="middle" class="svg-small">tokens 64-127</text>
+  <rect x="250" y="62" width="105" height="48" rx="6" class="box box-accent"></rect>
+  <text x="302" y="83" text-anchor="middle" class="svg-mono">L2 → P6</text>
+  <text x="302" y="100" text-anchor="middle" class="svg-small">tokens 128-191</text>
+
+  <text x="20" y="140" class="svg-small">Request B block table</text>
+  <rect x="20" y="150" width="105" height="48" rx="6" class="box box-cyan"></rect>
+  <text x="72" y="171" text-anchor="middle" class="svg-mono">L0 → P1</text>
+  <text x="72" y="188" text-anchor="middle" class="svg-small">tokens 0-63</text>
+  <rect x="135" y="150" width="105" height="48" rx="6" class="box box-cyan"></rect>
+  <text x="187" y="171" text-anchor="middle" class="svg-mono">L1 → P2</text>
+  <text x="187" y="188" text-anchor="middle" class="svg-small">tokens 64-127</text>
+  <rect x="250" y="150" width="105" height="48" rx="6" class="box box-cyan"></rect>
+  <text x="302" y="171" text-anchor="middle" class="svg-mono">L2 → P7</text>
+  <text x="302" y="188" text-anchor="middle" class="svg-small">tokens 128-191</text>
+
+  <rect x="400" y="50" width="340" height="160" rx="10" class="box box-muted"></rect>
+  <rect x="415" y="65" width="70" height="56" rx="6" class="box box-accent"></rect>
+  <text x="450" y="87" text-anchor="middle" class="svg-mono">P0</text>
+  <text x="450" y="107" text-anchor="middle" class="svg-small">A</text>
+  <rect x="495" y="65" width="70" height="56" rx="6" class="box box-cyan"></rect>
+  <text x="530" y="87" text-anchor="middle" class="svg-mono">P1</text>
+  <text x="530" y="107" text-anchor="middle" class="svg-small">B</text>
+  <rect x="575" y="65" width="70" height="56" rx="6" class="box box-cyan"></rect>
+  <text x="610" y="87" text-anchor="middle" class="svg-mono">P2</text>
+  <text x="610" y="107" text-anchor="middle" class="svg-small">B</text>
+  <rect x="655" y="65" width="70" height="56" rx="6" class="box box-accent"></rect>
+  <text x="690" y="87" text-anchor="middle" class="svg-mono">P3</text>
+  <text x="690" y="107" text-anchor="middle" class="svg-small">A</text>
+
+  <rect x="415" y="135" width="70" height="56" rx="6" class="box box-muted"></rect>
+  <text x="450" y="157" text-anchor="middle" class="svg-mono">P4</text>
+  <text x="450" y="177" text-anchor="middle" class="svg-small">free</text>
+  <rect x="495" y="135" width="70" height="56" rx="6" class="box box-muted"></rect>
+  <text x="530" y="157" text-anchor="middle" class="svg-mono">P5</text>
+  <text x="530" y="177" text-anchor="middle" class="svg-small">free</text>
+  <rect x="575" y="135" width="70" height="56" rx="6" class="box box-accent"></rect>
+  <text x="610" y="157" text-anchor="middle" class="svg-mono">P6</text>
+  <text x="610" y="177" text-anchor="middle" class="svg-small">A</text>
+  <rect x="655" y="135" width="70" height="56" rx="6" class="box box-cyan"></rect>
+  <text x="690" y="157" text-anchor="middle" class="svg-mono">P7</text>
+  <text x="690" y="177" text-anchor="middle" class="svg-small">B</text>
+
+  <rect x="20" y="224" width="16" height="16" rx="3" class="box box-accent"></rect>
+  <text x="42" y="236" class="svg-small">Request A's physical blocks</text>
+  <rect x="218" y="224" width="16" height="16" rx="3" class="box box-cyan"></rect>
+  <text x="240" y="236" class="svg-small">Request B's physical blocks</text>
+  <rect x="416" y="224" width="16" height="16" rx="3" class="box box-muted"></rect>
+  <text x="438" y="236" class="svg-small">free blocks</text>
+</svg>
+<figcaption>Two requests' logical blocks live in non-contiguous physical blocks; a block table is the indirection layer, and free blocks return to a shared pool.</figcaption>
+</figure>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:71-81</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">    print("\n=== 4. Engine metrics snapshot ===")
+    wanted = {
+        "vllm:prefix_cache_hits",
+        "vllm:prefix_cache_queries",
+        "vllm:prompt_tokens",
+        "vllm:generation_tokens",
+        <mark>"vllm:kv_cache_usage_perc",</mark>
+    }
+    for metric in llm.get_metrics():
+        if metric.name in wanted:
+            print(f"  {metric.name} = {metric.value}")</code></pre>
+</div>
+          <p>The startup log reports the payoff of this layout: <code>GPU KV cache size</code>, the number of KV blocks, and the maximum concurrency at <code>max_model_len</code>. During traffic, watch the gauge <code>vllm:kv_cache_usage_perc</code> (1 means 100% full); when the pool runs dry the scheduler preempts or queues requests, and <code>vllm:num_preemptions</code> rises. In the offline snapshot above, <code>kv_cache_usage_perc</code> is 0.0 because all requests have finished and their blocks were released.</p>
+        </section>
+
+        <section id="offline-batching">
+          <h2>2. Offline batched inference and SamplingParams</h2>
+          <p class="section-lead">Why it matters: the offline <code>LLM</code> API is the simplest way to run evaluations, data generation, and benchmarks; one call enqueues a whole batch and returns results in prompt order.</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:28-37</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">    print("\n=== 1. Batched offline generation ===")
+    prompts = [
+        "The capital of France is",
+        "The chemical symbol for gold is",
+        "The largest planet in the solar system is",
+        "The boiling point of water at sea level is",
+    ]
+    <mark>outputs = llm.generate(prompts, SamplingParams(temperature=0, max_tokens=16), use_tqdm=False)</mark>
+    <mark>for out in outputs:</mark>
+        <mark>print(f"  {out.prompt!r} -&gt; {out.outputs[0].text!r} [{out.outputs[0].finish_reason}]")</mark></code></pre>
+</div>
+          <ul>
+            <li><code>llm.generate(prompts, sampling_params)</code> tokenizes every prompt, puts them on the engine's waiting queue, drives the scheduler until all requests finish, and returns one <code>RequestOutput</code> per prompt, in input order.</li>
+            <li><code>SamplingParams(temperature=0, max_tokens=16)</code> asks for greedy decoding and at most 16 new tokens. <code>temperature=0</code> makes output deterministic; <code>top_p</code>, <code>top_k</code>, <code>stop</code>, <code>n</code>, <code>logprobs</code>, and <code>ignore_eos</code> are other common controls.</li>
+            <li>Each completion reports its own <code>finish_reason</code>: <code>length</code> means <code>max_tokens</code> was hit, while <code>stop</code> means the model emitted EOS or a stop string. <code>token_ids</code> gives the raw generated tokens; <code>text</code> is the decoded string.</li>
+          </ul>
+          <p><code>generate</code> treats every string as a raw completion prompt &mdash; it does <em>not</em> apply a chat template. For instruct/chat models, use <code>llm.chat(messages, sampling_params)</code> or apply the tokenizer's chat template yourself; the server's chat endpoint applies the template automatically. You can also pass a list of <code>SamplingParams</code>, one per prompt, as the next section does:</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:46-52</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">    params = [
+        <mark>SamplingParams(temperature=0, max_tokens=8),</mark>
+        <mark>SamplingParams(temperature=0, max_tokens=64),</mark>
+        <mark>SamplingParams(temperature=0, max_tokens=8),</mark>
+        <mark>SamplingParams(temperature=0, max_tokens=64),</mark>
+    ]
+    outputs = llm.generate(prompts, params, use_tqdm=False)</code></pre>
+</div>
+          <div class="callout"><strong>One call is a batch, not a fixed batch.</strong> The prompts above have different <code>max_tokens</code>, yet they all enter the same <code>generate</code> call. The next sections show how the scheduler handles them &mdash; and why the short ones finish much earlier.</div>
+        </section>
+
+        <section id="prefill-decode">
+          <h2>3. Prefill vs decode: where latency comes from</h2>
+          <p class="section-lead">Why it matters: vLLM's per-request timings separate first-token latency (prefill) from per-token decode latency; optimizing the wrong phase wastes effort.</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:53-61</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">    t0 = min(o.metrics.queued_ts for o in outputs)
+    for out in outputs:
+        m = out.metrics
+        print(
+            f"  tokens={len(out.outputs[0].token_ids):3d} "
+            <mark>f"finish={m.last_token_ts - t0:6.3f}s "</mark>
+            <mark>f"ttft={m.first_token_latency:6.3f}s "</mark>
+            f"reason={out.outputs[0].finish_reason}"
+        )</code></pre>
+</div>
+          <ul>
+            <li><strong>Prefill</strong> runs a forward pass over all prompt tokens in parallel and writes their keys and values into KV blocks; it samples the first output token. Its cost grows with prompt length and sets time-to-first-token (<code>m.first_token_latency</code>, derived from <code>first_token_ts</code>).</li>
+            <li><strong>Decode</strong> then feeds one token per sequence per engine step, reading all past K/V from the KV cache to sample the next token. Because tokens are emitted sequentially, decode dominates long answers and determines inter-token latency and output throughput.</li>
+            <li><code>RequestStateStats</code> timestamps show the phases: <code>queued_ts</code> &rarr; <code>scheduled_ts</code> is queue wait, <code>scheduled_ts</code> &rarr; <code>first_token_ts</code> is prefill/TTFT, and <code>first_token_ts</code> &rarr; <code>last_token_ts</code> is the decode span. In the run above, TTFT is ~15&ndash;24&nbsp;ms while the 8-token request finishes at 0.06&nbsp;s and the 64-token requests at ~0.42&nbsp;s.</li>
+            <li>vLLM v1 enables chunked prefill by default, so a long prompt's prefill is split into token-budget chunks that share engine steps with decode tokens instead of stalling every decoding sequence.</li>
+          </ul>
+          <figure>
+<svg class="diagram" viewBox="0 0 760 240" role="img" aria-label="Prefill processing all prompt tokens in parallel to fill the KV cache and produce the first token, then decode producing one token per engine step.">
+  <path d="M98,34 V26 H452 V34" class="line-base" fill="none"></path>
+  <text x="275" y="18" text-anchor="middle" class="svg-small">TTFT = prefill + first sample</text>
+
+  <rect x="12" y="76" width="86" height="52" rx="6" class="box"></rect>
+  <text x="55" y="99" text-anchor="middle" class="svg-small">request</text>
+  <text x="55" y="115" text-anchor="middle" class="svg-small">arrives</text>
+  <line x1="98" y1="102" x2="136" y2="102" class="arrow"></line>
+
+  <rect x="140" y="36" width="230" height="124" rx="8" class="box box-accent"></rect>
+  <text x="152" y="58" class="svg-label">Prefill (one parallel pass)</text>
+  <rect x="154" y="70" width="20" height="26" rx="3" class="box"></rect>
+  <rect x="182" y="70" width="20" height="26" rx="3" class="box"></rect>
+  <rect x="210" y="70" width="20" height="26" rx="3" class="box"></rect>
+  <rect x="238" y="70" width="20" height="26" rx="3" class="box"></rect>
+  <rect x="266" y="70" width="20" height="26" rx="3" class="box"></rect>
+  <rect x="294" y="70" width="20" height="26" rx="3" class="box"></rect>
+  <text x="152" y="118" class="svg-small">prompt tokens t1 … tn processed together</text>
+  <text x="152" y="140" class="svg-small">writes K/V for every prompt token</text>
+
+  <line x1="370" y1="100" x2="410" y2="100" class="arrow"></line>
+  <rect x="414" y="68" width="82" height="64" rx="6" class="box box-cyan"></rect>
+  <text x="455" y="94" text-anchor="middle" class="svg-mono">token 1</text>
+  <text x="455" y="112" text-anchor="middle" class="svg-small">first output</text>
+
+  <line x1="496" y1="100" x2="526" y2="100" class="arrow"></line>
+  <rect x="530" y="68" width="70" height="64" rx="6" class="box"></rect>
+  <text x="565" y="96" text-anchor="middle" class="svg-mono">token 2</text>
+  <text x="565" y="113" text-anchor="middle" class="svg-small">decode</text>
+
+  <line x1="600" y1="100" x2="630" y2="100" class="arrow"></line>
+  <rect x="634" y="68" width="70" height="64" rx="6" class="box"></rect>
+  <text x="669" y="96" text-anchor="middle" class="svg-mono">token 3</text>
+  <text x="669" y="113" text-anchor="middle" class="svg-small">decode</text>
+
+  <text x="414" y="154" class="svg-small">decode: one token per engine step; each arrow is one inter-token step</text>
+
+  <rect x="140" y="182" width="400" height="38" rx="7" class="box box-muted"></rect>
+  <text x="340" y="206" text-anchor="middle" class="svg-small">KV cache blocks (grow on demand; every decode step reads them)</text>
+  <line x1="255" y1="160" x2="255" y2="180" class="arrow"></line>
+</svg>
+<figcaption>Prefill processes the whole prompt in one parallel pass (setting TTFT); decode then adds one token per step, reading the KV cache.</figcaption>
+</figure>
+        </section>
+
+        <section id="continuous-batching">
+          <h2>4. Continuous batching and the scheduler</h2>
+          <p class="section-lead">Why it matters: continuous batching is vLLM's core throughput trick &mdash; the batch is recomputed on every engine step, so finished requests free slots immediately and waiting requests join without draining the batch.</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:46-61</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">    params = [
+        <mark>SamplingParams(temperature=0, max_tokens=8),</mark>
+        <mark>SamplingParams(temperature=0, max_tokens=64),</mark>
+        <mark>SamplingParams(temperature=0, max_tokens=8),</mark>
+        <mark>SamplingParams(temperature=0, max_tokens=64),</mark>
+    ]
+    <mark>outputs = llm.generate(prompts, params, use_tqdm=False)</mark>
+    t0 = min(o.metrics.queued_ts for o in outputs)
+    for out in outputs:
+        m = out.metrics
+        print(
+            <mark>f"  tokens={len(out.outputs[0].token_ids):3d} "</mark>
+            <mark>f"finish={m.last_token_ts - t0:6.3f}s "</mark>
+            <mark>f"ttft={m.first_token_latency:6.3f}s "</mark>
+            <mark>f"reason={out.outputs[0].finish_reason}"</mark>
+        )</code></pre>
+</div>
+          <p>Those four prompts have different output lengths (8, 64, 8, 64 tokens) but enter one batch. Instead of running until the longest request finishes, each engine iteration:</p>
+          <ul>
+            <li>picks up to <code>max_num_seqs</code> running sequences (and schedules prefill chunks within a token budget),</li>
+            <li>runs one model forward pass for all selected tokens,</li>
+            <li>samples the next token per sequence, then immediately retires finished sequences and admits waiting ones.</li>
+          </ul>
+          <p>So in a static batch the 8-token requests would hold GPU slots idle while the 64-token requests decode; here they retire around 0.06&nbsp;s while the long ones keep running to ~0.42&nbsp;s, and a new request would take their slot on the next step. The same effect appears over HTTP: the example polls <code>/metrics</code> during four concurrent streams:</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:163-174</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">        async def poll_running() -&gt; list[float]:
+            samples = []
+            while not stop.is_set():
+                try:
+                    <mark>text = await asyncio.to_thread(fetch, f"http://127.0.0.1:{PORT}/metrics")</mark>
+                    <mark>for line in text.splitlines():</mark>
+                        <mark>if line.startswith("vllm:num_requests_running"):</mark>
+                            <mark>samples.append(float(line.rsplit(" ", 1)[1]))</mark>
+                except Exception:
+                    pass
+                await asyncio.sleep(0.01)
+            return samples</code></pre>
+</div>
+          <figure>
+<svg class="diagram" viewBox="0 0 760 270" role="img" aria-label="Timeline of engine steps showing continuous batching: request A retires after step 2 and request D is admitted at step 3 while request B continues decoding.">
+  <text x="160" y="26" class="svg-small">engine step →</text>
+  <text x="186" y="44" text-anchor="middle" class="svg-small">1</text>
+  <text x="244" y="44" text-anchor="middle" class="svg-small">2</text>
+  <text x="302" y="44" text-anchor="middle" class="svg-small">3</text>
+  <text x="360" y="44" text-anchor="middle" class="svg-small">4</text>
+  <text x="418" y="44" text-anchor="middle" class="svg-small">5</text>
+  <text x="476" y="44" text-anchor="middle" class="svg-small">6</text>
+  <text x="534" y="44" text-anchor="middle" class="svg-small">7</text>
+  <text x="592" y="44" text-anchor="middle" class="svg-small">8</text>
+
+  <text x="20" y="78" class="svg-small">A (short)</text>
+  <rect x="160" y="58" width="52" height="32" rx="5" class="box box-accent"></rect>
+  <text x="186" y="79" text-anchor="middle" class="svg-mono">A</text>
+  <rect x="218" y="58" width="52" height="32" rx="5" class="box box-accent"></rect>
+  <text x="244" y="79" text-anchor="middle" class="svg-mono">A</text>
+
+  <text x="20" y="120" class="svg-small">B (long)</text>
+  <rect x="160" y="100" width="52" height="32" rx="5" class="box box-accent"></rect>
+  <text x="186" y="121" text-anchor="middle" class="svg-mono">B</text>
+  <rect x="218" y="100" width="52" height="32" rx="5" class="box box-accent"></rect>
+  <text x="244" y="121" text-anchor="middle" class="svg-mono">B</text>
+  <rect x="276" y="100" width="52" height="32" rx="5" class="box box-accent"></rect>
+  <text x="302" y="121" text-anchor="middle" class="svg-mono">B</text>
+  <rect x="334" y="100" width="52" height="32" rx="5" class="box box-accent"></rect>
+  <text x="360" y="121" text-anchor="middle" class="svg-mono">B</text>
+  <rect x="392" y="100" width="52" height="32" rx="5" class="box box-accent"></rect>
+  <text x="418" y="121" text-anchor="middle" class="svg-mono">B</text>
+  <rect x="450" y="100" width="52" height="32" rx="5" class="box box-accent"></rect>
+  <text x="476" y="121" text-anchor="middle" class="svg-mono">B</text>
+  <rect x="508" y="100" width="52" height="32" rx="5" class="box box-accent"></rect>
+  <text x="534" y="121" text-anchor="middle" class="svg-mono">B</text>
+  <rect x="566" y="100" width="52" height="32" rx="5" class="box box-accent"></rect>
+  <text x="592" y="121" text-anchor="middle" class="svg-mono">B</text>
+
+  <text x="20" y="162" class="svg-small">C (medium)</text>
+  <rect x="160" y="142" width="52" height="32" rx="5" class="box box-cyan"></rect>
+  <text x="186" y="163" text-anchor="middle" class="svg-mono">C</text>
+  <rect x="218" y="142" width="52" height="32" rx="5" class="box box-cyan"></rect>
+  <text x="244" y="163" text-anchor="middle" class="svg-mono">C</text>
+  <rect x="276" y="142" width="52" height="32" rx="5" class="box box-cyan"></rect>
+  <text x="302" y="163" text-anchor="middle" class="svg-mono">C</text>
+  <rect x="334" y="142" width="52" height="32" rx="5" class="box box-cyan"></rect>
+  <text x="360" y="163" text-anchor="middle" class="svg-mono">C</text>
+
+  <text x="20" y="204" class="svg-small">D (joins late)</text>
+  <rect x="160" y="184" width="52" height="32" rx="5" class="box box-muted"></rect>
+  <text x="186" y="204" text-anchor="middle" class="svg-small">wait</text>
+  <rect x="218" y="184" width="52" height="32" rx="5" class="box box-muted"></rect>
+  <text x="244" y="204" text-anchor="middle" class="svg-small">wait</text>
+  <rect x="276" y="184" width="52" height="32" rx="5" class="box box-cyan"></rect>
+  <text x="302" y="205" text-anchor="middle" class="svg-mono">D</text>
+  <rect x="334" y="184" width="52" height="32" rx="5" class="box box-cyan"></rect>
+  <text x="360" y="205" text-anchor="middle" class="svg-mono">D</text>
+  <rect x="392" y="184" width="52" height="32" rx="5" class="box box-cyan"></rect>
+  <text x="418" y="205" text-anchor="middle" class="svg-mono">D</text>
+  <rect x="450" y="184" width="52" height="32" rx="5" class="box box-cyan"></rect>
+  <text x="476" y="205" text-anchor="middle" class="svg-mono">D</text>
+  <rect x="508" y="184" width="52" height="32" rx="5" class="box box-cyan"></rect>
+  <text x="534" y="205" text-anchor="middle" class="svg-mono">D</text>
+  <rect x="566" y="184" width="52" height="32" rx="5" class="box box-cyan"></rect>
+  <text x="592" y="205" text-anchor="middle" class="svg-mono">D</text>
+
+  <line x1="273" y1="50" x2="273" y2="224" class="line-base" stroke-dasharray="5 4"></line>
+  <text x="160" y="244" class="svg-small">After step 2: A retires immediately; D is admitted at step 3 while B and C are still decoding.</text>
+
+  <rect x="160" y="254" width="16" height="10" rx="2" class="box box-accent"></rect>
+  <text x="182" y="263" class="svg-token">running (adds one token to the batch)</text>
+  <rect x="392" y="254" width="16" height="10" rx="2" class="box box-muted"></rect>
+  <text x="414" y="263" class="svg-token">waiting for capacity</text>
+</svg>
+<figcaption>Each column is one engine step. Request A leaves after step 2; waiting request D is admitted at step 3 while B and C keep decoding.</figcaption>
+</figure>
+          <p>Two limits bound concurrency: <code>max_num_seqs</code> (scheduler limit) and available KV blocks (memory limit). If KV cache fills, the scheduler cannot admit more requests and may preempt running ones &mdash; visible as <code>vllm:num_requests_waiting</code> and <code>vllm:num_preemptions</code>.</p>
+        </section>
+
+        <section id="prefix-caching">
+          <h2>5. Automatic prefix caching (APC)</h2>
+          <p class="section-lead">Why it matters: chat system prompts, long documents, and multi-turn histories repeat token-identical prefixes; APC skips their prefill by reusing cached KV blocks.</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:63-69</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">    print("\n=== 3. Prefix caching: reuse KV blocks for a shared prefix ===")
+    <mark>shared_prefix = "You are a meticulous librarian. " + "Rule: cite sources before answering. " * 20</mark>
+    params = SamplingParams(temperature=0, max_tokens=16)
+    <mark>cold = llm.generate([shared_prefix + "Question: What is the first rule?"], params, use_tqdm=False)[0]</mark>
+    <mark>warm = llm.generate([shared_prefix + "Question: What is the second rule?"], params, use_tqdm=False)[0]</mark>
+    <mark>print(f"  first  request: {cold.num_cached_tokens:3d} cached / {len(cold.prompt_token_ids)} prompt tokens")</mark>
+    <mark>print(f"  second request: {warm.num_cached_tokens:3d} cached / {len(warm.prompt_token_ids)} prompt tokens")</mark></code></pre>
+</div>
+          <ul>
+            <li><code>enable_prefix_caching=True</code> makes the KV cache manager hash every <em>full</em> block by <code>hash(parent_hash, block_tokens, extras)</code>, starting from token 0. The hash chain means each block's identity includes every token before it.</li>
+            <li>For a new request, the scheduler hashes prompt blocks and looks them up. Matching physical blocks have their reference count incremented and are reused; only tokens after the last matching full block are prefilled. A difference inside a block invalidates that block and every block after it, even if later text is identical.</li>
+            <li>In the offline run, the first request caches the prefix as it computes; the second, which shares the 154-token prefix but differs at the question, reports <code>128 cached</code> tokens (two full 64-token blocks) &mdash; the block containing the divergence is recomputed.</li>
+          </ul>
+          <p>The same API is visible over HTTP. With <code>--enable-prefix-caching --enable-prompt-tokens-details</code>, the server reports cached tokens per request in <code>usage.prompt_tokens_details.cached_tokens</code>:</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:128-141</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">        client = OpenAI(base_url=BASE_URL, api_key="EMPTY")
+        <mark>thinking = {"chat_template_kwargs": {"enable_thinking": False}}</mark>
+        print("\n=== 5. OpenAI-compatible server: cached prompt tokens ===")
+        <mark>first = client.chat.completions.create(</mark>
+            <mark>model=MODEL, messages=messages("What is the first rule?"),</mark>
+            <mark>temperature=0, max_tokens=16, extra_body=thinking,</mark>
+        <mark>)</mark>
+        <mark>second = client.chat.completions.create(</mark>
+            <mark>model=MODEL, messages=messages("What is the second rule?"),</mark>
+            <mark>temperature=0, max_tokens=16, extra_body=thinking,</mark>
+        <mark>)</mark>
+        <mark>print(f"  first  request: {first.usage.prompt_tokens_details.cached_tokens} cached tokens")</mark>
+        <mark>print(f"  second request: {second.usage.prompt_tokens_details.cached_tokens} cached tokens")</mark>
+        print(f"  answer: {second.choices[0].message.content!r}")</code></pre>
+</div>
+          <figure>
+<svg class="diagram" viewBox="0 0 760 220" role="img" aria-label="Two requests share four prefix blocks whose hashes match; the second request reuses those KV blocks and computes only its new suffix.">
+  <text x="14" y="48" class="svg-label">Request 1</text>
+  <text x="14" y="64" class="svg-small">cold</text>
+  <rect x="100" y="28" width="88" height="46" rx="6" class="box box-accent"></rect>
+  <text x="144" y="49" text-anchor="middle" class="svg-mono">B0</text>
+  <text x="144" y="64" text-anchor="middle" class="svg-small">hash h0</text>
+  <rect x="196" y="28" width="88" height="46" rx="6" class="box box-accent"></rect>
+  <text x="240" y="49" text-anchor="middle" class="svg-mono">B1</text>
+  <text x="240" y="64" text-anchor="middle" class="svg-small">hash h1</text>
+  <rect x="292" y="28" width="88" height="46" rx="6" class="box box-accent"></rect>
+  <text x="336" y="49" text-anchor="middle" class="svg-mono">B2</text>
+  <text x="336" y="64" text-anchor="middle" class="svg-small">hash h2</text>
+  <rect x="388" y="28" width="88" height="46" rx="6" class="box box-accent"></rect>
+  <text x="432" y="49" text-anchor="middle" class="svg-mono">B3</text>
+  <text x="432" y="64" text-anchor="middle" class="svg-small">hash h3</text>
+  <rect x="484" y="28" width="88" height="46" rx="6" class="box box-warn"></rect>
+  <text x="528" y="49" text-anchor="middle" class="svg-mono">S1</text>
+  <text x="528" y="64" text-anchor="middle" class="svg-small">computed</text>
+
+  <text x="14" y="132" class="svg-label">Request 2</text>
+  <text x="14" y="148" class="svg-small">warm</text>
+  <rect x="100" y="112" width="88" height="46" rx="6" class="box box-accent"></rect>
+  <text x="144" y="133" text-anchor="middle" class="svg-mono">B0</text>
+  <text x="144" y="148" text-anchor="middle" class="svg-small">reused</text>
+  <rect x="196" y="112" width="88" height="46" rx="6" class="box box-accent"></rect>
+  <text x="240" y="133" text-anchor="middle" class="svg-mono">B1</text>
+  <text x="240" y="148" text-anchor="middle" class="svg-small">reused</text>
+  <rect x="292" y="112" width="88" height="46" rx="6" class="box box-accent"></rect>
+  <text x="336" y="133" text-anchor="middle" class="svg-mono">B2</text>
+  <text x="336" y="148" text-anchor="middle" class="svg-small">reused</text>
+  <rect x="388" y="112" width="88" height="46" rx="6" class="box box-accent"></rect>
+  <text x="432" y="133" text-anchor="middle" class="svg-mono">B3</text>
+  <text x="432" y="148" text-anchor="middle" class="svg-small">reused</text>
+  <rect x="484" y="112" width="88" height="46" rx="6" class="box box-cyan"></rect>
+  <text x="528" y="133" text-anchor="middle" class="svg-mono">S2</text>
+  <text x="528" y="148" text-anchor="middle" class="svg-small">computed</text>
+
+  <text x="336" y="96" text-anchor="middle" class="svg-small">same hashes → scheduler skips prefill for these 4 blocks</text>
+
+  <rect x="590" y="30" width="156" height="128" rx="8" class="box box-muted"></rect>
+  <text x="600" y="52" class="svg-small">Only full blocks are cached.</text>
+  <text x="600" y="70" class="svg-small">Hash = parent hash +</text>
+  <text x="600" y="86" class="svg-small">block tokens (+ extras).</text>
+  <text x="600" y="104" class="svg-small">A token difference inside</text>
+  <text x="600" y="120" class="svg-small">a block invalidates it</text>
+  <text x="600" y="136" class="svg-small">and every block after.</text>
+</svg>
+<figcaption>Blocks B0&ndash;B3 hash identically for both prompts; the second request skips their prefill and only computes its new suffix.</figcaption>
+</figure>
+          <ul>
+            <li>Observability: <code>vllm:prefix_cache_hits</code> / <code>vllm:prefix_cache_queries</code> count tokens; hit rate is the delta ratio. Offline, read <code>RequestOutput.num_cached_tokens</code>; HTTP responses expose it when prompt-token details are enabled (for streaming, also send <code>stream_options: {"include_usage": true}</code>).</li>
+            <li>Limits: APC only reduces prefill, not decode latency; cached blocks are evicted LRU under memory pressure; and reuse requires token-identical prefixes. In multi-tenant servers, <code>cache_salt</code> isolates caches between tenants.</li>
+          </ul>
+        </section>
+
+        <section id="metrics">
+          <h2>6. Metrics and observability</h2>
+          <p class="section-lead">Why it matters: serving health is about latency, throughput, queueing, and KV-cache pressure; vLLM exposes the same Prometheus metrics offline and over HTTP.</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:71-81</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">    print("\n=== 4. Engine metrics snapshot ===")
+    wanted = {
+        "vllm:prefix_cache_hits",
+        "vllm:prefix_cache_queries",
+        "vllm:prompt_tokens",
+        "vllm:generation_tokens",
+        "vllm:kv_cache_usage_perc",
+    }
+    <mark>for metric in llm.get_metrics():</mark>
+        <mark>if metric.name in wanted:</mark>
+            <mark>print(f"  {metric.name} = {metric.value}")</mark></code></pre>
+</div>
+          <p>Offline <code>LLM</code> disables stats by default; we passed <code>disable_log_stats=False</code> at <code>main.py:25</code> so <code>llm.get_metrics()</code> returns objects with <code>.name</code>, <code>.labels</code>, and <code>.value</code>. After sections 1&ndash;3 the snapshot shows 374 prompt tokens, 240 generated tokens, and a 128-token prefix-cache hit. On the server, scrape <code>/metrics</code> as Prometheus text; counters gain a <code>_total</code> suffix:</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:189-196</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">        print("\n=== 7. Server metrics ===")
+        <mark>metrics = fetch(f"http://127.0.0.1:{PORT}/metrics")</mark>
+        <mark>for line in metrics.splitlines():</mark>
+            <mark>if line.startswith(("vllm:prefix_cache_hits_total", "vllm:prefix_cache_queries_total")) or (</mark>
+                <mark>line.startswith("vllm:request_success_total") and not line.endswith(" 0.0")</mark>
+            <mark>):</mark>
+                <mark>name, _, rest = line.partition("{")</mark>
+                <mark>print(f"  {name} = {rest.rsplit(' ', 1)[1]}")</mark></code></pre>
+</div>
+          <table>
+            <thead><tr><th>Metric</th><th>Type</th><th>What it tells you</th></tr></thead>
+            <tbody>
+              <tr><td><code>vllm:kv_cache_usage_perc</code></td><td>Gauge</td><td>Fraction of KV blocks in use (1 = 100%); near 1 means preemption or waiting.</td></tr>
+              <tr><td><code>vllm:num_requests_running</code></td><td>Gauge</td><td>Sequences currently in the model execution batch.</td></tr>
+              <tr><td><code>vllm:num_requests_waiting</code></td><td>Gauge</td><td>Queued requests waiting for capacity or admission.</td></tr>
+              <tr><td><code>vllm:prefix_cache_hits</code>, <code>vllm:prefix_cache_queries</code></td><td>Counter</td><td>Cached tokens vs queried tokens; use their rate ratio for hit rate.</td></tr>
+              <tr><td><code>vllm:prompt_tokens</code>, <code>vllm:generation_tokens</code></td><td>Counter</td><td>Prefill vs decode token counts for throughput calculations.</td></tr>
+              <tr><td><code>vllm:time_to_first_token_seconds</code>, <code>vllm:inter_token_latency_seconds</code></td><td>Histogram</td><td>Latency distributions for prefill and decode.</td></tr>
+              <tr><td><code>vllm:request_success</code></td><td>Counter</td><td>Completed requests by <code>finished_reason</code> (stop, length, abort, error).</td></tr>
+              <tr><td><code>vllm:num_preemptions</code></td><td>Counter</td><td>Requests preempted because KV cache pressure required recomputation.</td></tr>
+            </tbody>
+          </table>
+          <p>The example's <code>/metrics</code> summary shows why counters are read as rates: after 2 blocking chat requests and 4 streaming requests, <code>request_success_total</code> is 6, while prefix counters (1456 queries, 960 hits) combine the warm-up and concurrent shared-prefix requests.</p>
+        </section>
+
+        <section id="openai-server">
+          <h2>7. Online serving: vllm serve and the OpenAI-compatible API</h2>
+          <p class="section-lead">Why it matters: most applications speak HTTP; <code>vllm serve</code> exposes OpenAI-compatible endpoints so existing OpenAI SDK code becomes a client with only a base URL change.</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:105-117</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">    vllm_bin = os.path.join(os.path.dirname(sys.executable), "vllm")
+    <mark>cmd = [</mark>
+        <mark>vllm_bin, "serve", MODEL,</mark>
+        <mark>"--port", str(PORT),</mark>
+        <mark>"--max-model-len", "512",</mark>
+        <mark>"--max-num-seqs", "4",</mark>
+        <mark>"--gpu-memory-utilization", "0.35",</mark>
+        <mark>"--enforce-eager",</mark>
+        <mark>"--enable-prefix-caching",</mark>
+        <mark>"--enable-prompt-tokens-details",</mark>
+        <mark>"--attention-backend", "TRITON_ATTN",</mark>
+    <mark>]</mark>
+    server = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)</code></pre>
+</div>
+          <ul>
+            <li><code>vllm serve &lt;model&gt;</code> launches the API frontend and the engine core. It serves <code>/v1/chat/completions</code>, <code>/v1/completions</code>, <code>/v1/models</code>, plus <code>/health</code> and <code>/metrics</code>; the served model name defaults to the model argument.</li>
+            <li>The flags mirror the offline configuration: <code>--max-model-len</code>, <code>--max-num-seqs</code>, <code>--gpu-memory-utilization</code>, <code>--enforce-eager</code>, <code>--enable-prefix-caching</code>, <code>--attention-backend</code>. <code>--enable-prompt-tokens-details</code> turns on per-request cached-token reporting, and <code>PORT=8001</code> avoids colliding with the default 8000. <code>wait_until_ready</code> polls <code>/health</code> before sending traffic.</li>
+          </ul>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:128-141</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">        client = OpenAI(base_url=BASE_URL, api_key="EMPTY")
+        <mark>thinking = {"chat_template_kwargs": {"enable_thinking": False}}</mark>
+        print("\n=== 5. OpenAI-compatible server: cached prompt tokens ===")
+        <mark>first = client.chat.completions.create(</mark>
+            <mark>model=MODEL, messages=messages("What is the first rule?"),</mark>
+            <mark>temperature=0, max_tokens=16, extra_body=thinking,</mark>
+        <mark>)</mark>
+        <mark>second = client.chat.completions.create(</mark>
+            <mark>model=MODEL, messages=messages("What is the second rule?"),</mark>
+            <mark>temperature=0, max_tokens=16, extra_body=thinking,</mark>
+        <mark>)</mark>
+        <mark>print(f"  first  request: {first.usage.prompt_tokens_details.cached_tokens} cached tokens")</mark>
+        <mark>print(f"  second request: {second.usage.prompt_tokens_details.cached_tokens} cached tokens")</mark>
+        print(f"  answer: {second.choices[0].message.content!r}")</code></pre>
+</div>
+          <ul>
+            <li>Point the OpenAI SDK at <code>http://127.0.0.1:8001/v1</code> with any non-empty API key; pass the same model name the server advertises. Chat completions apply the model's chat template automatically, so <code>messages</code> become the same prompt an instruct model expects.</li>
+            <li><code>Qwen3</code> enables thinking mode by default in its chat template. Passing <code>extra_body={"chat_template_kwargs": {"enable_thinking": False}}</code> (a vLLM chat-template extension) disables that reasoning prefix so short <code>max_tokens</code> budgets produce a direct answer instead of spending tokens on hidden reasoning.</li>
+            <li>With prompt-token details enabled, <code>usage.prompt_tokens_details.cached_tokens</code> reports prefix-cache hits per HTTP request: 0 for the cold request, 192 for the warm shared-prefix request.</li>
+          </ul>
+          <figure>
+<svg class="diagram" viewBox="0 0 760 230" role="img" aria-label="Client sends HTTP requests to the OpenAI-compatible API frontend, which drives EngineCore and GPU workers; responses return as JSON or an SSE stream.">
+  <rect x="14" y="66" width="140" height="76" rx="8" class="box"></rect>
+  <text x="84" y="90" text-anchor="middle" class="svg-label">Client</text>
+  <text x="84" y="110" text-anchor="middle" class="svg-small">OpenAI SDK</text>
+  <text x="84" y="126" text-anchor="middle" class="svg-small">AsyncOpenAI / curl</text>
+  <line x1="154" y1="104" x2="190" y2="104" class="arrow-accent"></line>
+
+  <rect x="194" y="38" width="190" height="132" rx="8" class="box box-accent"></rect>
+  <text x="289" y="62" text-anchor="middle" class="svg-label">OpenAI-compatible API</text>
+  <text x="206" y="86" class="svg-mono">POST /v1/chat/completions</text>
+  <text x="206" y="106" class="svg-mono">POST /v1/completions</text>
+  <text x="206" y="126" class="svg-mono">GET /v1/models</text>
+  <text x="206" y="146" class="svg-mono">GET /health, /metrics</text>
+  <line x1="384" y1="104" x2="420" y2="104" class="arrow-accent"></line>
+
+  <rect x="424" y="56" width="150" height="96" rx="8" class="box box-cyan"></rect>
+  <text x="499" y="80" text-anchor="middle" class="svg-label">EngineCore</text>
+  <text x="499" y="100" text-anchor="middle" class="svg-small">scheduler + KV cache</text>
+  <text x="499" y="118" text-anchor="middle" class="svg-small">continuous batching</text>
+  <text x="499" y="136" text-anchor="middle" class="svg-small">prefix cache</text>
+  <line x1="574" y1="104" x2="616" y2="104" class="arrow-accent"></line>
+
+  <rect x="620" y="56" width="126" height="96" rx="8" class="box"></rect>
+  <text x="683" y="80" text-anchor="middle" class="svg-label">GPU workers</text>
+  <text x="683" y="100" text-anchor="middle" class="svg-small">model forward pass</text>
+  <text x="683" y="118" text-anchor="middle" class="svg-small">paged attention</text>
+  <text x="683" y="136" text-anchor="middle" class="svg-small">KV blocks</text>
+
+  <line x1="620" y1="176" x2="40" y2="176" class="arrow"></line>
+  <text x="330" y="196" text-anchor="middle" class="svg-small">responses: JSON or SSE token stream</text>
+</svg>
+<figcaption>The OpenAI-compatible frontend translates HTTP requests into scheduler work, and streams JSON or SSE responses back to SDK clients.</figcaption>
+</figure>
+          <h3>Why the example re-runs itself</h3>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:206-211</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">if __name__ == "__main__":
+    if "--offline" in sys.argv:
+        run_offline()
+        sys.exit(0)
+    <mark>subprocess.run([sys.executable, __file__, "--offline"], check=True)</mark>
+    <mark>asyncio.run(run_online())</mark></code></pre>
+</div>
+          <p>The offline <code>LLM</code> and <code>vllm serve</code> each own an engine that reserves GPU memory. On one GPU they must not compete. The parent process runs the offline half in a child process (<code>--offline</code>); when that child exits, its EngineCore shuts down and releases the GPU. Only then does the parent start the server subprocess, and it always terminates the server in a <code>finally</code> block. In production you would usually run offline jobs or the server as separate processes/services too.</p>
+        </section>
+
+        <section id="streaming">
+          <h2>8. Streaming and concurrent async clients</h2>
+          <p class="section-lead">Why it matters: streaming returns tokens as they are sampled, and async concurrency keeps multiple requests in flight so the server scheduler can batch them together.</p>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:148-161</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">        async def stream_one(i: int, max_tokens: int) -&gt; dict:
+            start = time.perf_counter()
+            <mark>stream = await aclient.chat.completions.create(</mark>
+                <mark>model=MODEL,</mark>
+                <mark>messages=messages(f"Write a sentence about language model number {i}."),</mark>
+                <mark>temperature=0, max_tokens=max_tokens, stream=True, extra_body=thinking,</mark>
+            <mark>)</mark>
+            <mark>first_at, pieces = None, 0</mark>
+            <mark>async for chunk in stream:</mark>
+                if chunk.choices and chunk.choices[0].delta.content:
+                    if first_at is None:
+                        first_at = time.perf_counter() - start
+                    pieces += 1
+            return {"req": i, "ttft": first_at, "done": time.perf_counter() - start, "chunks": pieces}</code></pre>
+</div>
+          <ul>
+            <li><code>stream=True</code> switches the response to server-sent events (SSE). Each chunk carries a delta; the time until the first non-empty content chunk is the client-observed TTFT, and iteration continues until the stream ends.</li>
+            <li>Chunks are not tokens: a chunk can contain zero or several tokens, so the example counts content chunks (16&ndash;25 here) even though <code>max_tokens</code> was 96&ndash;192. The model stopped at EOS early; <code>finish_reason</code> and usage (with <code>stream_options={"include_usage": true}</code>) tell you the real token counts.</li>
+            <li><code>AsyncOpenAI</code> with <code>asyncio.gather</code> sends four streams concurrently. The server's scheduler batches them without any extra work from the client; <code>max running requests=4</code> in the output is observed by polling <code>/metrics</code>.</li>
+          </ul>
+          <div class="code-wrap">
+  <div class="code-head"><span class="code-label">main.py:176-187</span><button class="copy-btn" type="button">Copy</button></div>
+  <pre><code class="language-python">        stop = asyncio.Event()
+        poller = asyncio.create_task(poll_running())
+        wall_start = time.perf_counter()
+        <mark>results = await asyncio.gather(</mark>
+            <mark>*(stream_one(i, n) for i, n in enumerate([96, 192, 128, 160]))</mark>
+        <mark>)</mark>
+        stop.set()
+        samples = await poller
+        await aclient.close()
+        for r in results:
+            print(f"  req {r['req']}: ttft={r['ttft']:.3f}s done={r['done']:.3f}s chunks={r['chunks']}")
+        <mark>print(f"  wall time={time.perf_counter() - wall_start:.3f}s, max running requests={max(samples):.0f}")</mark></code></pre>
+</div>
+          <figure>
+<svg class="diagram" viewBox="0 0 760 190" role="img" aria-label="Timeline of four concurrent streaming requests: all first chunks arrive around 40 to 60 milliseconds and all streams overlap within a 0.24 second wall time.">
+  <text x="130" y="22" class="svg-small">0s</text>
+  <text x="248" y="22" text-anchor="middle" class="svg-small">0.05s</text>
+  <text x="366" y="22" text-anchor="middle" class="svg-small">0.10s</text>
+  <text x="484" y="22" text-anchor="middle" class="svg-small">0.15s</text>
+  <text x="602" y="22" text-anchor="middle" class="svg-small">0.20s</text>
+  <text x="720" y="22" text-anchor="middle" class="svg-small">0.25s</text>
+  <line x1="130" y1="30" x2="720" y2="30" class="line-base"></line>
+  <line x1="248" y1="30" x2="248" y2="146" class="line-base" stroke-dasharray="3 5"></line>
+  <line x1="366" y1="30" x2="366" y2="146" class="line-base" stroke-dasharray="3 5"></line>
+  <line x1="484" y1="30" x2="484" y2="146" class="line-base" stroke-dasharray="3 5"></line>
+  <line x1="602" y1="30" x2="602" y2="146" class="line-base" stroke-dasharray="3 5"></line>
+
+  <text x="112" y="56" text-anchor="end" class="svg-small">req 0</text>
+  <line x1="130" y1="52" x2="517" y2="52" stroke="var(--accent)" stroke-width="8" opacity="0.28"></line>
+  <circle cx="269" cy="52" r="5" fill="var(--cyan)"></circle>
+
+  <text x="112" y="84" text-anchor="end" class="svg-small">req 1</text>
+  <line x1="130" y1="80" x2="590" y2="80" stroke="var(--accent)" stroke-width="8" opacity="0.28"></line>
+  <circle cx="234" cy="80" r="5" fill="var(--cyan)"></circle>
+
+  <text x="112" y="112" text-anchor="end" class="svg-small">req 2</text>
+  <line x1="130" y1="108" x2="540" y2="108" stroke="var(--accent)" stroke-width="8" opacity="0.28"></line>
+  <circle cx="231" cy="108" r="5" fill="var(--cyan)"></circle>
+
+  <text x="112" y="140" text-anchor="end" class="svg-small">req 3</text>
+  <line x1="130" y1="136" x2="621" y2="136" stroke="var(--accent)" stroke-width="8" opacity="0.28"></line>
+  <circle cx="231" cy="136" r="5" fill="var(--cyan)"></circle>
+
+  <circle cx="150" cy="164" r="5" fill="var(--cyan)"></circle>
+  <text x="162" y="168" class="svg-small">first streamed chunk (TTFT)</text>
+  <line x1="360" y1="164" x2="392" y2="164" stroke="var(--accent)" stroke-width="8" opacity="0.28"></line>
+  <text x="400" y="168" class="svg-small">stream active until last chunk (wall time 0.241s)</text>
+</svg>
+<figcaption>One observed run: all four streams receive their first chunk within ~60 ms and overlap; total wall time (~0.24 s) is close to the slowest stream, not four times slower.</figcaption>
+</figure>
+          <p>If a streaming client disconnects, vLLM aborts the request and frees its KV blocks, which matters under load. For production clients, keep timeouts and bounded concurrency; for metrics on streaming requests, remember that usage arrives on a final chunk only when requested.</p>
+        </section>
+
+        <section id="pitfalls">
+          <h2>Common pitfalls</h2>
+          <ul class="pitfalls">
+            <li><strong>Two engines on one GPU.</strong> Starting <code>LLM(...)</code> and <code>vllm serve</code> at the same time on the same GPU makes them fight over memory and can OOM. Either stop one first (as the example's child process does) or run them on separate GPUs/machines. Also remember <code>gpu_memory_utilization</code> / <code>--gpu-memory-utilization</code> is a fraction of total GPU memory and can fail on a shared desktop GPU if set too high.</li>
+            <li><strong>CUDA driver vs wheel toolkit.</strong> A <code>CUDA error: the provided PTX was compiled with an unsupported toolchain</code> during warmup usually means the vLLM wheel was built with a newer CUDA toolkit than the installed driver (vLLM 0.36.0 publishes CUDA 13.2 wheels). Upgrade the driver, or fall back to <code>--attention-backend TRITON_ATTN</code> as the example does. A missing <code>Python.h</code> error from Triton compilation means your interpreter lacks headers; use a uv-managed Python (<code>uv init --python 3.12 --managed-python</code>) or install <code>python3-dev</code>.</li>
+            <li><strong>Forgetting the chat template.</strong> <code>llm.generate("Tell me a joke")</code> is raw completion, not chat. Use <code>llm.chat(messages, ...)</code> or the HTTP chat endpoint for instruction models. For Qwen3 specifically, disable thinking with <code>extra_body={"chat_template_kwargs": {"enable_thinking": False}}</code> if you want short direct answers.</li>
+            <li><strong>Assuming prefix caching matches non-identical prefixes.</strong> Blocks are hashed from token 0; a change anywhere invalidates that block and all later blocks. Only full blocks are cached, hits require the same engine process to stay warm, and LRU eviction can remove them. APC speeds prefill only &mdash; decode cost is unchanged.</li>
+            <li><strong>Using the model's maximum context as <code>max_model_len</code>.</strong> KV cache demand scales with <code>max_model_len</code> &times; concurrency. A huge cap reduces how many requests fit and can cause preemption. Start from the real workload length (here 512) and raise it with measured demand.</li>
+            <li><strong><code>llm.get_metrics()</code> raises <code>AssertionError: Stat logging disabled</code>.</strong> Offline <code>LLM</code> disables stats by default; pass <code>disable_log_stats=False</code>. The server exposes <code>/metrics</code> without this flag.</li>
+            <li><strong>Misreading <code>max_tokens</code>, <code>finish_reason</code>, and stream chunks.</strong> A request can stop at EOS before <code>max_tokens</code> (<code>finish_reason="stop"</code>), and one SSE chunk is not one token. Count tokens from <code>token_ids</code>/usage, not chunks.</li>
+            <li><strong>Model name or port mismatch.</strong> The OpenAI client's <code>model</code> must match the server's served model name (or <code>--served-model-name</code>), and port 8001 must be free; otherwise requests fail with connection/validation errors. Change <code>PORT</code> or stop a lingering server if needed.</li>
+            <li><strong>Inconsistent names between APIs.</strong> Python uses underscores (<code>enable_prefix_caching=True</code>, <code>gpu_memory_utilization=0.35</code>), CLI uses hyphens (<code>--enable-prefix-caching</code>, <code>--gpu-memory-utilization 0.35</code>). Passing an unknown argument fails at startup with a clear argparse error.</li>
+          </ul>
+        </section>
+
+        <section id="takeaways">
+          <h2>Key Takeaways</h2>
+          <p>vLLM's speed comes from two ideas working together: the KV cache is managed as paged blocks with per-request block tables, and the scheduler rebuilds the batch every engine step so prefill and decode work stay interleaved and no GPU slot waits for the slowest request. Size the memory budget deliberately (<code>max_model_len</code>, <code>gpu_memory_utilization</code>, <code>max_num_seqs</code>), reuse repeated prefixes (<code>enable_prefix_caching=True</code>), and watch <code>num_requests_running</code>, <code>kv_cache_usage_perc</code>, and the prefix-cache counters to see what the engine is doing. The same engine is available offline through <code>LLM</code> and online through the OpenAI-compatible <code>vllm serve</code> server, including streaming and concurrent clients.</p>
+        </section>
+      </main>
+    </div>
+    <script>
+      // Copy buttons: copy raw code, with a selection fallback when clipboard access is unavailable.
+      document.querySelectorAll(".copy-btn").forEach(function (btn) {
+        btn.addEventListener("click", async function () {
+          var wrap = btn.closest(".code-wrap");
+          var code = wrap ? wrap.querySelector("pre code") : null;
+          if (!code) return;
+          var text = code.innerText;
+          var original = btn.textContent;
+          function done(label) {
+            btn.textContent = label;
+            setTimeout(function () { btn.textContent = original; }, 1400);
+          }
+          try {
+            if (navigator.clipboard && window.isSecureContext) {
+              await navigator.clipboard.writeText(text);
+              done("Copied!");
+            } else {
+              throw new Error("clipboard unavailable");
+            }
+          } catch (e) {
+            try {
+              var ta = document.createElement("textarea");
+              ta.value = text;
+              ta.style.position = "fixed";
+              ta.style.opacity = "0";
+              document.body.appendChild(ta);
+              ta.select();
+              var ok = document.execCommand("copy");
+              ta.remove();
+              if (ok) {
+                done("Copied!");
+                return;
+              }
+            } catch (e2) {}
+            var range = document.createRange();
+            range.selectNodeContents(code);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            done("Press Ctrl+C");
+          }
+        });
+      });
+
+      // Theme toggle: default follows the OS, explicit choice persists in localStorage.
+      (function () {
+        var btn = document.getElementById("theme-toggle");
+        if (!btn) return;
+        function current() {
+          var attr = document.documentElement.getAttribute("data-theme");
+          if (attr === "light" || attr === "dark") return attr;
+          return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        function syncLabel() {
+          var t = current();
+          btn.textContent = t === "dark" ? "Light theme" : "Dark theme";
+          btn.setAttribute("aria-label", "Switch to " + (t === "dark" ? "light" : "dark") + " theme");
+        }
+        btn.addEventListener("click", function () {
+          var next = current() === "dark" ? "light" : "dark";
+          document.documentElement.setAttribute("data-theme", next);
+          try { localStorage.setItem("theme", next); } catch (e) {}
+          syncLabel();
+        });
+        syncLabel();
+      })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/prism.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-python.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/keep-markup/prism-keep-markup.min.js"></script>
+  </body>
+</html>
