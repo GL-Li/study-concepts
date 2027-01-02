@@ -1,0 +1,20 @@
+{"messages": [{"role": "user", "content": "Classify this support ticket: I was charged twice for the same order."}, {"role": "assistant", "content": "billing"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: My invoice shows the wrong amount."}, {"role": "assistant", "content": "billing"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: I need a copy of last month's receipt."}, {"role": "assistant", "content": "billing"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: Why did my card get charged again?"}, {"role": "assistant", "content": "billing"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: The refund never arrived in my account."}, {"role": "assistant", "content": "billing"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: My parcel hasn't arrived yet."}, {"role": "assistant", "content": "shipping"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: Can I change the delivery address?"}, {"role": "assistant", "content": "shipping"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: The tracking page shows no updates."}, {"role": "assistant", "content": "shipping"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: My package arrived damaged."}, {"role": "assistant", "content": "shipping"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: When will my order be delivered?"}, {"role": "assistant", "content": "shipping"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: I can't log in to my account."}, {"role": "assistant", "content": "account"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: How do I reset my password?"}, {"role": "assistant", "content": "account"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: I want to close my account."}, {"role": "assistant", "content": "account"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: Please update the email on my profile."}, {"role": "assistant", "content": "account"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: My account is locked after failed logins."}, {"role": "assistant", "content": "account"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: The app crashes when I upload a file."}, {"role": "assistant", "content": "technical"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: I keep getting a 500 error at checkout."}, {"role": "assistant", "content": "technical"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: The export button does nothing."}, {"role": "assistant", "content": "technical"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: Why is the site so slow today?"}, {"role": "assistant", "content": "technical"}]}
+{"messages": [{"role": "user", "content": "Classify this support ticket: I found a bug in the mobile app."}, {"role": "assistant", "content": "technical"}]}

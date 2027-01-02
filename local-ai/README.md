@@ -4,7 +4,7 @@
 - model selection: ~ 30 GB
 - fine tuning: unsloth-studio
 
-## Use Unsloth Studio
+## Use Unsloth Studio -- spark
 
 Unsloth Studio is a Web UI; after starting it on Spark via SSH, you can access it from your local browser.
 
@@ -22,6 +22,7 @@ UNSLOTH_STUDIO_PASSWORD='your-strong-password' unsloth studio --secure
 ```
 
 `--secure` will create a free Cloudflare HTTPS tunnel and output a public URL (similar to `https://xxx.trycloudflare.com`). You can open this URL in your local browser and log in with username unsloth and the password you set.
+
 
 
 

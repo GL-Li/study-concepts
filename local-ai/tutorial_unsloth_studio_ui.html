@@ -1,0 +1,1820 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Using Unsloth Studio UI Remotely — Tutorial</title>
+    <script>
+      try {
+        var t = localStorage.getItem("theme");
+        if (t) document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fdf6e3;
+        --surface: #eee8d5;
+        --surface2: #f5efdc;
+        --text: #586e75;
+        --heading: #073642;
+        --strong: #073642;
+        --muted: #839496;
+        --border: #d7d0b8;
+        --link: #268bd2;
+        --link-hover: #1f6fa8;
+        --accent: #b58900;
+        --code-bg: #f4eeda;
+        --code-border: #ddd5bc;
+        --mark-bg: #f6e58d;
+        --mark-text: #073642;
+        --callout-bg: #eef4ee;
+        --callout-border: #859900;
+        --warn-bg: #fbf0e6;
+        --warn-border: #cb4b16;
+        --table-head: #e9e2cc;
+        --tok-comment: #93a1a1;
+        --tok-keyword: #859900;
+        --tok-string: #2aa198;
+        --tok-number: #d33682;
+        --tok-function: #268bd2;
+        --tok-operator: #cb4b16;
+        --tok-punct: #657b83;
+        --tok-builtin: #6c71c4;
+        --tok-property: #b58900;
+        --tok-class: #b58900;
+        --tok-bool: #d33682;
+        --tok-var: #586e75;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #002b36;
+        --surface: #073642;
+        --surface2: #06303b;
+        --text: #93a1a1;
+        --heading: #eee8d5;
+        --strong: #fdf6e3;
+        --muted: #657b83;
+        --border: #0f4652;
+        --link: #4aa3df;
+        --link-hover: #7bc0ef;
+        --accent: #b58900;
+        --code-bg: #04252f;
+        --code-border: #0f4652;
+        --mark-bg: #3b4a1f;
+        --mark-text: #fdf6e3;
+        --callout-bg: #06313c;
+        --callout-border: #859900;
+        --warn-bg: #0a2f38;
+        --warn-border: #cb4b16;
+        --table-head: #0a3b46;
+        --tok-comment: #586e75;
+        --tok-keyword: #a3c93b;
+        --tok-string: #2aa198;
+        --tok-number: #d33682;
+        --tok-function: #4aa3df;
+        --tok-operator: #cb6a3f;
+        --tok-punct: #93a1a1;
+        --tok-builtin: #9a8fe0;
+        --tok-property: #c9a227;
+        --tok-class: #c9a227;
+        --tok-bool: #d33682;
+        --tok-var: #93a1a1;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #002b36;
+          --surface: #073642;
+          --surface2: #06303b;
+          --text: #93a1a1;
+          --heading: #eee8d5;
+          --strong: #fdf6e3;
+          --muted: #657b83;
+          --border: #0f4652;
+          --link: #4aa3df;
+          --link-hover: #7bc0ef;
+          --accent: #b58900;
+          --code-bg: #04252f;
+          --code-border: #0f4652;
+          --mark-bg: #3b4a1f;
+          --mark-text: #fdf6e3;
+          --callout-bg: #06313c;
+          --callout-border: #859900;
+          --warn-bg: #0a2f38;
+          --warn-border: #cb4b16;
+          --table-head: #0a3b46;
+          --tok-comment: #586e75;
+          --tok-keyword: #a3c93b;
+          --tok-string: #2aa198;
+          --tok-number: #d33682;
+          --tok-function: #4aa3df;
+          --tok-operator: #cb6a3f;
+          --tok-punct: #93a1a1;
+          --tok-builtin: #9a8fe0;
+          --tok-property: #c9a227;
+          --tok-class: #c9a227;
+          --tok-bool: #d33682;
+          --tok-var: #93a1a1;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
+          Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.65;
+      }
+
+      .wrap {
+        display: grid;
+        grid-template-columns: 250px minmax(0, 1fr);
+        gap: 36px;
+        align-items: start;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+
+      .sidebar {
+        position: sticky;
+        top: 24px;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+        align-self: start;
+      }
+
+      .sidebar .toc-title {
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        margin: 0 0 0.5rem 8px;
+      }
+
+      .sidebar nav a {
+        display: block;
+        padding: 4px 8px;
+        border-radius: 6px;
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.88rem;
+        line-height: 1.4;
+      }
+
+      .sidebar nav a:hover {
+        background: var(--surface);
+        color: var(--heading);
+      }
+
+      #theme-toggle {
+        width: 100%;
+        margin-bottom: 1.1rem;
+        padding: 7px 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--heading);
+        font: inherit;
+        font-size: 0.85rem;
+        cursor: pointer;
+      }
+
+      #theme-toggle:hover {
+        border-color: var(--link);
+      }
+
+      main {
+        min-width: 0;
+        max-width: 840px;
+      }
+
+      header h1 {
+        font-size: 2rem;
+        line-height: 1.2;
+        margin: 0 0 0.35rem;
+        color: var(--heading);
+      }
+
+      header p.subtitle {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1.02rem;
+      }
+
+      section {
+        margin: 2.7rem 0;
+      }
+
+      h2 {
+        font-size: 1.45rem;
+        line-height: 1.25;
+        margin: 0 0 0.6rem;
+        padding-bottom: 0.35rem;
+        border-bottom: 1px solid var(--border);
+        color: var(--heading);
+      }
+
+      h3 {
+        font-size: 1.05rem;
+        margin: 1.4rem 0 0.4rem;
+        color: var(--heading);
+      }
+
+      p {
+        margin: 0.7rem 0;
+      }
+
+      p.why {
+        color: var(--heading);
+        font-size: 1.02rem;
+      }
+
+      a {
+        color: var(--link);
+      }
+
+      a:hover {
+        color: var(--link-hover);
+      }
+
+      ul,
+      ol {
+        padding-left: 1.35rem;
+        margin: 0.6rem 0;
+      }
+
+      li {
+        margin: 0.35rem 0;
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas,
+          "Liberation Mono", monospace;
+      }
+
+      p code,
+      li code,
+      td code,
+      th code {
+        background: var(--surface);
+        border-radius: 4px;
+        padding: 1px 5px;
+        font-size: 0.88em;
+      }
+
+      .codewrap {
+        position: relative;
+        margin: 1rem 0;
+      }
+
+      .codewrap pre {
+        margin: 0;
+      }
+
+      pre {
+        background: var(--code-bg);
+        border: 1px solid var(--code-border);
+        border-radius: 8px;
+        padding: 14px 16px;
+        overflow-x: auto;
+        font-size: 13.5px;
+        line-height: 1.55;
+      }
+
+      pre code {
+        background: transparent;
+        padding: 0;
+        font-size: inherit;
+      }
+
+      .copy-btn {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        z-index: 2;
+        padding: 3px 9px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--surface);
+        color: var(--heading);
+        font: inherit;
+        font-size: 0.74rem;
+        cursor: pointer;
+      }
+
+      .copy-btn:hover {
+        border-color: var(--link);
+      }
+
+      mark {
+        background: var(--mark-bg);
+        color: var(--mark-text);
+        padding: 0 0.12em;
+        border-radius: 2px;
+      }
+
+      .snippet-label {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin: 1.1rem 0 0.2rem;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0;
+        font-size: 0.93rem;
+      }
+
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        background: var(--table-head);
+        color: var(--heading);
+        font-weight: 600;
+      }
+
+      figure {
+        margin: 1.25rem 0;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+      }
+
+      figure svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      figcaption {
+        margin-top: 0.5rem;
+        color: var(--muted);
+        font-size: 0.86rem;
+        text-align: center;
+      }
+
+      .callout {
+        border-left: 4px solid var(--callout-border);
+        background: var(--callout-bg);
+        padding: 10px 15px;
+        border-radius: 0 8px 8px 0;
+        margin: 1rem 0;
+      }
+
+      .callout.warn {
+        border-left-color: var(--warn-border);
+        background: var(--warn-bg);
+      }
+
+      .svg-title {
+        fill: var(--heading);
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .svg-label {
+        fill: var(--text);
+        font-size: 11.5px;
+      }
+
+      .svg-note {
+        fill: var(--muted);
+        font-size: 10.5px;
+      }
+
+      .svg-box {
+        fill: var(--surface);
+        stroke: var(--border);
+        stroke-width: 1.5;
+      }
+
+      .svg-box-accent {
+        fill: var(--surface2);
+        stroke: var(--link);
+        stroke-width: 1.5;
+      }
+
+      .svg-arrow {
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 1.5;
+      }
+
+      .token.comment,
+      .token.prolog,
+      .token.doctype,
+      .token.cdata {
+        color: var(--tok-comment);
+        font-style: italic;
+      }
+
+      .token.punctuation {
+        color: var(--tok-punct);
+      }
+
+      .token.property,
+      .token.tag,
+      .token.constant,
+      .token.symbol,
+      .token.deleted {
+        color: var(--tok-property);
+      }
+
+      .token.boolean,
+      .token.number {
+        color: var(--tok-bool);
+      }
+
+      .token.selector,
+      .token.attr-name,
+      .token.string,
+      .token.char,
+      .token.builtin,
+      .token.inserted {
+        color: var(--tok-string);
+      }
+
+      .token.operator,
+      .token.entity,
+      .token.url,
+      .token.variable {
+        color: var(--tok-operator);
+      }
+
+      .token.atrule,
+      .token.attr-value,
+      .token.keyword {
+        color: var(--tok-keyword);
+      }
+
+      .token.function,
+      .token.class-name {
+        color: var(--tok-function);
+      }
+
+      .token.regex,
+      .token.important {
+        color: var(--tok-number);
+      }
+
+      @media (max-width: 820px) {
+        .wrap {
+          display: block;
+          padding: 16px;
+        }
+
+        .sidebar {
+          position: static;
+          max-height: none;
+          margin-bottom: 1.6rem;
+        }
+
+        .sidebar nav {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 4px;
+        }
+
+        .sidebar nav a {
+          border: 1px solid var(--border);
+        }
+      }
+
+      @media print {
+        :root,
+        :root[data-theme="dark"],
+        :root:not([data-theme="light"]) {
+          color-scheme: light;
+          --bg: #ffffff;
+          --surface: #ffffff;
+          --surface2: #ffffff;
+          --text: #111111;
+          --heading: #000000;
+          --strong: #000000;
+          --muted: #444444;
+          --border: #bbbbbb;
+          --link: #000000;
+          --link-hover: #000000;
+          --code-bg: #ffffff;
+          --code-border: #bbbbbb;
+          --mark-bg: #ffe9a8;
+          --mark-text: #000000;
+          --callout-bg: #ffffff;
+          --callout-border: #000000;
+          --warn-bg: #ffffff;
+          --warn-border: #000000;
+          --table-head: #f0f0f0;
+        }
+
+        body {
+          background: #ffffff;
+          color: #000000;
+          font-size: 11pt;
+        }
+
+        .wrap {
+          display: block;
+          max-width: none;
+          padding: 0;
+        }
+
+        .sidebar,
+        .copy-btn {
+          display: none !important;
+        }
+
+        main {
+          max-width: none;
+        }
+
+        pre {
+          background: #ffffff;
+          border: 1px solid #bbbbbb;
+          color: #000000;
+        }
+
+        .token,
+        .token * {
+          color: #111111 !important;
+        }
+
+        .token.comment {
+          color: #555555 !important;
+          font-style: italic;
+        }
+
+        figure,
+        table,
+        pre,
+        .callout {
+          break-inside: avoid;
+        }
+
+        h1,
+        h2,
+        h3 {
+          break-after: avoid;
+        }
+
+        a {
+          color: #000000;
+          text-decoration: underline;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <aside class="sidebar">
+        <button id="theme-toggle" type="button">Dark theme</button>
+        <p class="toc-title">Contents</p>
+        <nav>
+          <a href="#how-to-use">How to Use</a>
+          <a href="#what-you-learn">What You'll Learn</a>
+          <a href="#example">The Example</a>
+          <a href="#remote-ui">1. The remote computer does the work</a>
+          <a href="#model-and-quant">2. Models and quantizations</a>
+          <a href="#dataset-shape">3. A dataset is conversations</a>
+          <a href="#what-model-learns">4. Trained vs masked tokens</a>
+          <a href="#lora">5. LoRA and QLoRA adapters</a>
+          <a href="#hyperparameters">6. Defaults and key knobs</a>
+          <a href="#training-run">7. A training run's lifecycle</a>
+          <a href="#chat-compare">8. Measuring with Compare</a>
+          <a href="#export">9. Export and leaving the remote</a>
+          <a href="#data-recipes">10. Data Recipes for documents</a>
+          <a href="#pitfalls">Common pitfalls</a>
+          <a href="#takeaways">Key Takeaways</a>
+        </nav>
+      </aside>
+
+      <main>
+        <header>
+          <h1>Using Unsloth Studio UI from a remote computer</h1>
+          <p class="subtitle">
+            A concepts-first tour of the browser UI while the Studio server and
+            GPU live on another machine.
+          </p>
+        </header>
+
+        <section id="how-to-use">
+          <h2>How to Use</h2>
+          <p>
+            You are already signed in to the Unsloth Studio UI that runs on the
+            remote computer. This tutorial's lab has two halves: a tiny script
+            on your local machine that writes a dataset file, and a sequence of
+            choices in the remote UI that turns that file into a fine-tuned
+            model.
+          </p>
+
+          <h3>1. Make the dataset file locally</h3>
+          <p>
+            In a new local folder, save the <code>make_dataset.py</code> code
+            from <a href="#example">The Example</a> below, then run:
+          </p>
+          <pre><code class="language-bash">uv init
+uv run make_dataset.py</code></pre>
+          <p>You should see something like:</p>
+          <pre><code class="language-text">Wrote 20 rows to train.jsonl
+Label counts: {'billing': 5, 'shipping': 5, 'account': 5, 'technical': 5}
+First row: {"messages": [{"role": "user", "content": "Classify this support ticket: I was charged twice for the same order."}, {"role": "assistant", "content": "billing"}]}</code></pre>
+          <p>
+            The script has no third-party dependencies; it only uses Python's
+            standard library to write <code>train.jsonl</code>.
+          </p>
+
+          <h3>2. Run the lab in the remote Studio UI</h3>
+          <ol>
+            <li>
+              Open <strong>Train</strong> in the sidebar. Under
+              <strong>Configure</strong>, pick a small instruct model in the
+              model picker (for example a small Qwen3 GGUF that fits the remote
+              GPU). Leave <strong>Method</strong> on <strong>QLoRA</strong>.
+            </li>
+            <li>
+              In <strong>Dataset</strong>, choose <strong>Browse</strong> &rarr;
+              upload your local <code>train.jsonl</code>. Set
+              <strong>Format</strong> to <code>auto</code>.
+            </li>
+            <li>
+              Click <strong>Preview tokens</strong> and confirm the user prompt
+              is <em>Masked</em> while the label is <em>Trained</em>.
+            </li>
+            <li>
+              In <strong>Parameters &rarr; Simple</strong>, keep the defaults
+              (Max Steps 60, Context 2048, Learning Rate 2e-4) &mdash; they are
+              pre-filled from the model you picked.
+            </li>
+            <li>
+              Click <strong>Start Training</strong> in the
+              <strong>Run preview</strong> card. Watch the overlay, then the
+              live loss chart and GPU monitor. Finish with
+              <strong>Stop</strong> &rarr; <strong>Stop and Save</strong>.
+            </li>
+            <li>
+              Open <strong>Chat</strong>. Load the fine-tuned model from
+              <strong>On Device &rarr; Trained</strong>, then use
+              <strong>+ &rarr; Compare chat</strong> to put it side by side with
+              the base model.
+            </li>
+            <li>
+              Open <strong>More &rarr; Export</strong>, choose
+              <strong>Fine-tuned</strong>, pick the run and checkpoint, and
+              export GGUF (<code>Q4_K_M</code>) to test it, or push to the
+              Hugging Face Hub to bring it home.
+            </li>
+          </ol>
+
+          <div class="callout">
+            <strong>What to observe:</strong> the browser tab never loads the
+            model weights or computes tokens. Downloads, VRAM use, training
+            steps and exported files all belong to the remote computer.
+          </div>
+        </section>
+
+        <section id="what-you-learn">
+          <h2>What You'll Learn</h2>
+          <ul>
+            <li>
+              Why the remote computer, not your browser tab, owns every model,
+              dataset, training step, and exported file.
+            </li>
+            <li>
+              How choosing a model and a GGUF quantization is really choosing a
+              memory budget on the remote GPU.
+            </li>
+            <li>
+              Why a fine-tuning dataset is a file of conversations, and what
+              Studio's <code>auto</code> format detection reads in it.
+            </li>
+            <li>
+              Why only the assistant tokens are learned when
+              <strong>Assistant completions only</strong> is on.
+            </li>
+            <li>
+              What a LoRA or QLoRA adapter is, and why training it differs from
+              fine-tuning the whole model.
+            </li>
+            <li>
+              Which few hyperparameters actually shape a run, and why the
+              defaults follow the model you choose.
+            </li>
+            <li>
+              How a training run moves from download to live charts to
+              checkpoints, and why <strong>Stop and Save</strong> is not the
+              same as <strong>Cancel Training</strong>.
+            </li>
+            <li>
+              Why side-by-side comparison, not a low loss number, is how you
+              judge whether fine-tuning helped.
+            </li>
+            <li>
+              Which export artifact you need and how a result leaves the remote
+              computer.
+            </li>
+            <li>
+              How Data Recipes turns PDFs, CSVs and other documents into a
+              dataset the Train page can use.
+            </li>
+          </ul>
+        </section>
+
+        <section id="example">
+          <h2>The Example</h2>
+          <p>
+            The executable example is a single script that writes a JSONL
+            dataset for a support-ticket classifier. It is deliberately small:
+            its job is to make the shape of fine-tuning data visible before you
+            upload it to the remote Studio.
+          </p>
+          <h3>Setup and run (on your local computer)</h3>
+          <pre><code class="language-bash">uv init
+uv run make_dataset.py</code></pre>
+          <h3>make_dataset.py</h3>
+          <pre><code class="language-python">import json
+from collections import Counter
+
+# One line of the file is one conversation: a list of role/content messages.
+EXAMPLES = [
+    ("I was charged twice for the same order.", "billing"),
+    ("My invoice shows the wrong amount.", "billing"),
+    ("I need a copy of last month's receipt.", "billing"),
+    ("Why did my card get charged again?", "billing"),
+    ("The refund never arrived in my account.", "billing"),
+    ("My parcel hasn't arrived yet.", "shipping"),
+    ("Can I change the delivery address?", "shipping"),
+    ("The tracking page shows no updates.", "shipping"),
+    ("My package arrived damaged.", "shipping"),
+    ("When will my order be delivered?", "shipping"),
+    ("I can't log in to my account.", "account"),
+    ("How do I reset my password?", "account"),
+    ("I want to close my account.", "account"),
+    ("Please update the email on my profile.", "account"),
+    ("My account is locked after failed logins.", "account"),
+    ("The app crashes when I upload a file.", "technical"),
+    ("I keep getting a 500 error at checkout.", "technical"),
+    ("The export button does nothing.", "technical"),
+    ("Why is the site so slow today?", "technical"),
+    ("I found a bug in the mobile app.", "technical"),
+]
+
+
+def to_row(question, label):
+    # Labels must be spelled identically in every row, or the model learns
+    # several different answers for the same kind of ticket.
+    return {
+        "messages": [
+            {"role": "user", "content": f"Classify this support ticket: {question}"},
+            {"role": "assistant", "content": label},
+        ]
+    }
+
+
+rows = [to_row(question, label) for question, label in EXAMPLES]
+
+# JSONL: one complete JSON object per line, so the trainer can stream rows.
+with open("train.jsonl", "w", encoding="utf-8") as f:
+    for row in rows:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+print(f"Wrote {len(rows)} rows to train.jsonl")
+print("Label counts:", dict(Counter(label for _, label in EXAMPLES)))
+print("First row:", json.dumps(rows[0]))
+</code></pre>
+          <h3>UI lab settings (on the remote Studio)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Step</th>
+                <th>Choice</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Model</td>
+                <td>A small instruct model that fits the remote GPU (small Qwen3 GGUF is enough)</td>
+              </tr>
+              <tr>
+                <td>Method</td>
+                <td>QLoRA (the low-VRAM default)</td>
+              </tr>
+              <tr>
+                <td>Dataset</td>
+                <td>Upload <code>train.jsonl</code>, Format <code>auto</code></td>
+              </tr>
+              <tr>
+                <td>Parameters (Simple)</td>
+                <td>Max Steps 60, Context 2048, Learning Rate 2e-4 (defaults)</td>
+              </tr>
+              <tr>
+                <td>Compare prompts</td>
+                <td>New tickets not in <code>train.jsonl</code>, e.g. "My refund is late"</td>
+              </tr>
+              <tr>
+                <td>Export</td>
+                <td>Fine-tuned &rarr; run &rarr; checkpoint &rarr; GGUF Q4_K_M</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section id="remote-ui">
+          <h2>1. The remote computer does the work</h2>
+          <p class="why">
+            The Studio UI is a web application served by the remote machine. Your
+            browser draws the controls and sends requests; every heavy or
+            stateful thing happens on the other side of the connection.
+          </p>
+          <figure>
+            <svg viewBox="0 0 760 260" role="img" aria-label="Diagram: local browser talks to Unsloth Studio server on a remote computer, which uses its GPU and disk and the Hugging Face Hub.">
+              <defs>
+                <marker id="arrow-remote" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--muted)" />
+                </marker>
+              </defs>
+              <rect class="svg-box" x="15" y="55" width="190" height="150" rx="10" />
+              <text class="svg-title" x="110" y="82" text-anchor="middle">Your browser (local)</text>
+              <text class="svg-label" x="110" y="108" text-anchor="middle">Studio UI</text>
+              <text class="svg-note" x="110" y="130" text-anchor="middle">the tab only displays</text>
+              <text class="svg-note" x="110" y="148" text-anchor="middle">no models, no GPU</text>
+
+              <rect class="svg-box-accent" x="295" y="25" width="260" height="210" rx="10" />
+              <text class="svg-title" x="425" y="52" text-anchor="middle">Remote computer (does the work)</text>
+              <text class="svg-label" x="425" y="80" text-anchor="middle">Unsloth Studio server</text>
+              <text class="svg-label" x="425" y="106" text-anchor="middle">FastAPI + web UI</text>
+              <text class="svg-label" x="425" y="130" text-anchor="middle">GPU &amp; VRAM</text>
+              <text class="svg-label" x="425" y="160" text-anchor="middle">Disk: models, datasets,</text>
+              <text class="svg-label" x="425" y="178" text-anchor="middle">training runs, exports</text>
+
+              <rect class="svg-box" x="635" y="75" width="115" height="110" rx="10" />
+              <text class="svg-title" x="692" y="104" text-anchor="middle">Hugging Face</text>
+              <text class="svg-title" x="692" y="122" text-anchor="middle">Hub</text>
+              <text class="svg-note" x="692" y="145" text-anchor="middle">models &amp;</text>
+              <text class="svg-note" x="692" y="161" text-anchor="middle">datasets</text>
+
+              <line class="svg-arrow" x1="205" y1="125" x2="290" y2="125" marker-end="url(#arrow-remote)" />
+              <text class="svg-note" x="247" y="115" text-anchor="middle">HTTPS / LAN</text>
+
+              <line class="svg-arrow" x1="555" y1="120" x2="630" y2="120" marker-end="url(#arrow-remote)" />
+              <line class="svg-arrow" x1="630" y1="140" x2="555" y2="140" marker-end="url(#arrow-remote)" />
+              <text class="svg-note" x="592" y="110" text-anchor="middle">download / push</text>
+            </svg>
+            <figcaption>
+              The browser is a remote control; the remote machine holds the GPU,
+              the files, and the running jobs.
+            </figcaption>
+          </figure>
+          <ul>
+            <li>
+              <strong>Uploads land on the remote disk.</strong> The
+              <code>train.jsonl</code> you upload from your laptop is copied to
+              the machine running Studio. The copy on your laptop is only the
+              original.
+            </li>
+            <li>
+              <strong>Downloads and cache are remote.</strong> Models,
+              quantizations and Hugging Face datasets are fetched by the remote
+              machine into its cache (and the picker's <strong>On Device</strong>
+              tab lists what that machine already has).
+            </li>
+            <li>
+              <strong>Runs are server-side.</strong> Hiding the training overlay
+              or closing the tab does not stop the remote job; the docs even
+              support watching training progress from another device. Reopen the
+              UI and check <strong>Current Run</strong> or <strong>History</strong>.
+            </li>
+            <li>
+              <strong>Paths are remote paths.</strong> When Export asks for a
+              <strong>Save folder</strong>, it means a folder on the remote
+              computer. To get a model onto your laptop, use <strong>Push to
+              Hub</strong> and download it locally (see
+              <a href="#export">Export</a>).
+            </li>
+          </ul>
+        </section>
+
+        <section id="model-and-quant">
+          <h2>2. Models and quantizations</h2>
+          <p class="why">
+            Picking a model is really picking a memory budget. In Unsloth Studio
+            a single Hugging Face repo exposes several <em>quantizations</em>, and
+            each one trades accuracy for RAM/VRAM.
+          </p>
+          <p>
+            The model picker in Chat and on the Train page has three useful
+            places to look: <strong>Discover models</strong> searches Hugging
+            Face; <strong>On Device</strong> lists downloads already on the
+            remote machine (including <strong>Trained</strong> and
+            <strong>Exported</strong> models, plus Hugging Face cache, LM Studio
+            and Ollama models); and <strong>Custom folders</strong> lets you
+            register another folder on the remote machine.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Thing you see</th>
+                <th>What it means</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>GGUF</strong> + a variant like <code>UD-Q4_K_XL</code></td>
+                <td>
+                  A llama.cpp-ready file whose weights are stored at low bit
+                  precision. Smaller file, less RAM/VRAM, slightly less accuracy.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Safetensors</strong> model</td>
+                <td>
+                  The full-precision weights. Used as the base for training; can
+                  also be run by Studio.
+                </td>
+              </tr>
+              <tr>
+                <td><code>UD-Q4_K_XL</code> vs <code>UD-IQ4_XS</code></td>
+                <td>
+                  Different 4-bit-ish sizes. Docs' Qwen4 example: Q4_K_XL needs
+                  about 32&nbsp;GB RAM+VRAM; with 24&nbsp;GB pick IQ4_XS.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Model type</strong></td>
+                <td>
+                  Auto-detected as Text, Vision, Audio, Embeddings or Decision,
+                  so there is nothing to choose manually.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>HF token</strong></td>
+                <td>
+                  Needed for gated models (Llama, Gemma); add it under
+                  <strong>Settings &rarr; General</strong>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <h3 id="download-over-ssh">Downloading models when you only have SSH</h3>
+          <p>
+            If the picker's <strong>On Device</strong> tab is all you can use
+            (for example, <strong>Discover models</strong> cannot reach Hugging
+            Face from the remote network), download the model from an SSH shell
+            on the remote machine. <strong>On Device</strong> reads the Hugging
+            Face cache of the user that runs Studio, so SSH in as that same user
+            and let <code>hf download</code> write into the default cache.
+          </p>
+          <pre><code class="language-bash"># Gated models only: log in once on the remote
+pip install -U huggingface_hub
+hf auth login
+
+# Chat model: fetch a single GGUF quantization file
+hf download unsloth/Qwen3-1.7B-GGUF --include "*Q4_K_M*"
+
+# Base model for QLoRA training: safetensors weights
+hf download unsloth/Qwen3-1.7B</code></pre>
+          <ul>
+            <li>
+              <strong>Do not pass <code>--local-dir</code></strong> if you want
+              the model in <strong>On Device</strong>. Without it, files land in
+              <code>~/.cache/huggingface/hub/</code> on the remote. With
+              <code>--local-dir</code> the download goes elsewhere and will not
+              appear in the picker until you register that folder under
+              <strong>Custom folders</strong>.
+            </li>
+            <li>
+              <strong>Use the Studio user's cache path.</strong> Confirm it on
+              the remote as the Studio user:
+              <code>echo ${HF_HUB_CACHE:-${HF_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/huggingface}/hub}</code>.
+              If Studio runs under a service, screen or tmux with
+              <code>HF_HOME</code> or <code>HF_HUB_CACHE</code> set, export the
+              same value in your SSH shell before downloading.
+            </li>
+            <li>
+              <strong>Refresh the UI</strong> (or restart Studio) after the
+              download finishes, then pick the model under
+              <strong>On Device</strong>.
+            </li>
+            <li>
+              <strong>No internet on the remote either?</strong> Download on
+              your laptop, then copy the matching cache folder over, e.g.
+              <code>rsync -av ~/.cache/huggingface/hub/models--unsloth--Qwen3-1.7B-GGUF/ remote:~/.cache/huggingface/hub/models--unsloth--Qwen3-1.7B-GGUF/</code>
+              (using the same cache path for the Studio user).
+            </li>
+          </ul>
+          <div class="callout">
+            <strong>Why quantizations matter for the lab:</strong> the remote
+            GPU has a fixed VRAM ceiling. A variant that does not fit either
+            fails to load or offloads layers to system RAM, which makes chat and
+            training slow. Choose the recommended variant when there is headroom,
+            and drop one size when there is not.
+          </div>
+          <p>
+            You can train a LoRA on a GGUF too: download it, pick it from
+            <strong>On Device</strong> and choose <strong>LoRA</strong> (not on
+            Mac). Picking a model also fills in its recommended hyperparameters.
+          </p>
+        </section>
+
+        <section id="dataset-shape">
+          <h2>3. A dataset is conversations</h2>
+          <p class="why">
+            Unsloth expects a dataset file where each row is one conversation.
+            The trainer needs to know which column is the prompt, which is the
+            answer, and how the model's chat template wraps them.
+          </p>
+          <p>
+            The example writes <code>train.jsonl</code>. JSONL means one complete
+            JSON object per line &mdash; the trainer can read rows one at a time.
+          </p>
+          <p class="snippet-label">make_dataset.py:42-45</p>
+          <pre><code class="language-python"># JSONL: one complete JSON object per line, so the trainer can stream rows.
+<mark>with open("train.jsonl", "w", encoding="utf-8") as f:</mark>
+<mark>    for row in rows:</mark>
+<mark>        f.write(json.dumps(row, ensure_ascii=False) + "\n")</mark></code></pre>
+          <p>
+            Each row carries a <code>messages</code> array of
+            <code>role</code>/<code>content</code> objects. That is the shape
+            Studio's <code>chatml</code> format (and <code>auto</code>, which
+            detects it) expects.
+          </p>
+          <p class="snippet-label">make_dataset.py:29-37</p>
+          <pre><code class="language-python">def to_row(question, label):
+    # Labels must be spelled identically in every row, or the model learns
+    # several different answers for the same kind of ticket.
+    return {
+        <mark>"messages": [</mark>
+            {"role": "user", "content": f"Classify this support ticket: {question}"},
+            <mark>{"role": "assistant", "content": label},</mark>
+        <mark>]</mark>
+    }</code></pre>
+          <p>
+            Consistency is a data property, not a training setting. The docs
+            warn that mixing <code>Billing</code>, <code>billing</code> and
+            "The category is billing" teaches the model three different answers.
+            The example keeps one spelling per label:
+          </p>
+          <p class="snippet-label">make_dataset.py:5-10</p>
+          <pre><code class="language-python">EXAMPLES = [
+    <mark>("I was charged twice for the same order.", "billing"),</mark>
+    <mark>("My invoice shows the wrong amount.", "billing"),</mark>
+    <mark>("I need a copy of last month's receipt.", "billing"),</mark>
+    <mark>("Why did my card get charged again?", "billing"),</mark>
+    <mark>("The refund never arrived in my account.", "billing"),</mark></code></pre>
+          <h3>What Studio accepts on the Dataset step</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Format</th>
+                <th>Use when</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>auto</code></td>
+                <td>Let Studio detect the format (this lab)</td>
+              </tr>
+              <tr>
+                <td><code>alpaca</code></td>
+                <td>Columns <code>instruction</code> / <code>input</code> / <code>output</code></td>
+              </tr>
+              <tr>
+                <td><code>chatml</code></td>
+                <td>OpenAI-style <code>messages</code> array</td>
+              </tr>
+              <tr>
+                <td><code>sharegpt</code></td>
+                <td>ShareGPT-style <code>from</code> / <code>value</code> conversations</td>
+              </tr>
+              <tr>
+                <td><code>raw</code></td>
+                <td>Plain text, e.g. continued pretraining</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Under <strong>Dataset &rarr; Browse</strong> you can search Hugging
+            Face datasets, pick one from <strong>On Device</strong>, or drop in a
+            <code>JSONL</code>, <code>JSON</code>, <code>CSV</code> or
+            <code>Parquet</code> file. PDFs, DOCX, TXT and Markdown must first be
+            converted with <a href="#data-recipes">Data Recipes</a>. If columns
+            cannot be mapped automatically, a <strong>Dataset Preview</strong>
+            dialog opens for manual column mapping. Use <strong>Train Split /
+            Evaluation Split</strong> to choose splits; choosing an evaluation
+            split is what feeds the Eval Loss chart.
+          </p>
+        </section>
+
+        <section id="what-model-learns">
+          <h2>4. Trained vs masked tokens</h2>
+          <p class="why">
+            The model should read your prompt but only be rewarded for writing
+            the answer. Studio enforces that by masking tokens: masked tokens are
+            context, trained tokens contribute to the loss.
+          </p>
+          <p>
+            In the example conversation, the user message is the question and the
+            assistant message is the label. With <strong>Assistant completions
+            only</strong> enabled (the default under Memory settings), the
+            question is masked and only the assistant's label is trained.
+          </p>
+          <p class="snippet-label">make_dataset.py:33-36</p>
+          <pre><code class="language-python">        "messages": [
+            {"role": "user", "content": f"Classify this support ticket: {question}"},
+            <mark>{"role": "assistant", "content": label},</mark>
+        ]</code></pre>
+          <p>
+            Click <strong>Preview tokens</strong> in the dataset section to see
+            exactly what the model sees. Each token is marked
+            <strong>Trained</strong> or <strong>Masked</strong>.
+          </p>
+          <div class="callout warn">
+            <strong>Diagnostic clue:</strong> if everything shows as
+            <em>Trained</em> while <strong>Assistant completions only</strong> is
+            on, Studio did not find the chat-template markers. That is a signal
+            about the dataset/template, not a reason to turn masking off. Check
+            the conversation format and chat template first.
+          </div>
+          <p>
+            This is also why the format setting exists: the raw labels alone do
+            not tell the trainer where the user turn ends and the assistant turn
+            begins. The model's chat template inserts those boundary markers, and
+            Studio uses them to find the assistant span.
+          </p>
+        </section>
+
+        <section id="lora">
+          <h2>5. LoRA and QLoRA adapters</h2>
+          <p class="why">
+            Full fine-tuning updates every weight of a large model. LoRA freezes
+            the base weights and trains a small set of adapter matrices instead;
+            QLoRA also stores the frozen base in 4-bit to cut VRAM further.
+          </p>
+          <figure>
+            <svg viewBox="0 0 760 190" role="img" aria-label="Diagram: frozen base model weights plus a small trained LoRA adapter combine to produce the fine-tuned model.">
+              <defs>
+                <marker id="arrow-lora" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--muted)" />
+                </marker>
+              </defs>
+              <rect class="svg-box" x="20" y="30" width="230" height="70" rx="10" />
+              <text class="svg-title" x="135" y="58" text-anchor="middle">Base model weights</text>
+              <text class="svg-note" x="135" y="78" text-anchor="middle">frozen — 16-bit (LoRA) or 4-bit (QLoRA)</text>
+
+              <rect class="svg-box-accent" x="20" y="115" width="230" height="55" rx="10" />
+              <text class="svg-title" x="135" y="138" text-anchor="middle">LoRA adapter</text>
+              <text class="svg-note" x="135" y="156" text-anchor="middle">small matrices — the part that trains</text>
+
+              <line class="svg-arrow" x1="250" y1="65" x2="320" y2="95" marker-end="url(#arrow-lora)" />
+              <line class="svg-arrow" x1="250" y1="142" x2="320" y2="112" marker-end="url(#arrow-lora)" />
+
+              <rect class="svg-box-accent" x="325" y="60" width="170" height="85" rx="10" />
+              <text class="svg-title" x="410" y="94" text-anchor="middle">Model + adapter</text>
+              <text class="svg-note" x="410" y="114" text-anchor="middle">run here or export</text>
+
+              <line class="svg-arrow" x1="495" y1="102" x2="560" y2="102" marker-end="url(#arrow-lora)" />
+              <rect class="svg-box" x="565" y="45" width="175" height="55" rx="10" />
+              <text class="svg-label" x="652" y="68" text-anchor="middle">Merged model</text>
+              <text class="svg-note" x="652" y="86" text-anchor="middle">base + adapter combined</text>
+              <rect class="svg-box" x="565" y="110" width="175" height="55" rx="10" />
+              <text class="svg-label" x="652" y="133" text-anchor="middle">GGUF export</text>
+              <text class="svg-note" x="652" y="151" text-anchor="middle">for llama.cpp / Ollama</text>
+            </svg>
+            <figcaption>
+              Training changes only the adapter; the base stays frozen. Export
+              either keeps them separate or merges them.
+            </figcaption>
+          </figure>
+          <p>
+            On the Train page, <strong>Method</strong> selects the family.
+            Unsloth recommends starting with the lowest-VRAM option that fits
+            your data and GPU:
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>What is trained</th>
+                <th>VRAM</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>QLoRA</strong></td>
+                <td>LoRA adapter on a 4-bit base model</td>
+                <td>Lowest</td>
+              </tr>
+              <tr>
+                <td><strong>LoRA</strong></td>
+                <td>LoRA adapter on a full-precision base</td>
+                <td>Medium</td>
+              </tr>
+              <tr>
+                <td><strong>Full fine-tune</strong></td>
+                <td>All weights</td>
+                <td>Highest</td>
+              </tr>
+              <tr>
+                <td><strong>Continued pretraining</strong></td>
+                <td>Raw text adaptation (new domain/language)</td>
+                <td>Varies</td>
+              </tr>
+              <tr>
+                <td><strong>Preference (DPO / ORPO / KTO)</strong></td>
+                <td>Chosen vs rejected responses</td>
+                <td>Varies</td>
+              </tr>
+              <tr>
+                <td><strong>GRPO</strong></td>
+                <td>Reinforcement learning with built-in rewards</td>
+                <td>Varies</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Because only a small adapter is trained, the output is small and
+            portable: <strong>LoRA Only</strong> export gives just the adapter,
+            which needs the original base model to run. The adapter's size is
+            controlled by <strong>Rank</strong> and <strong>Alpha</strong> in
+            <strong>Advanced</strong> (defaults 16 and 32). Full fine-tuning and
+            LoRA on mixture-of-experts models should switch the optimizer to
+            <strong>AdamW (PyTorch)</strong>, since AdamW 8-bit can be unstable
+            there.
+          </p>
+        </section>
+
+        <section id="hyperparameters">
+          <h2>6. Defaults and key knobs</h2>
+          <p class="why">
+            Most hyperparameters are a known recipe, not a tuning puzzle. Picking
+            a model pre-fills sensible values, so you mainly adjust the
+            <em>budget</em> of the run: how long it trains, how much context it
+            reads, and the learning rate.
+          </p>
+          <p>
+            The Train page shows <strong>Simple</strong> and
+            <strong>Advanced</strong> parameter views. Simple is enough for the
+            lab; Advanced reveals LoRA rank/alpha/variant/target modules and the
+            full optimization, schedule and memory settings.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Default</th>
+                <th>What changing it does</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Max Steps</strong></td>
+                <td>60</td>
+                <td>
+                  Number of optimizer steps. <strong>Use Epochs</strong> switches
+                  to full passes over the dataset instead.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Context</strong></td>
+                <td>2048</td>
+                <td>
+                  Maximum tokens per example (512&rarr;262144 or custom). Too
+                  small truncates answers; too large costs VRAM.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Learning Rate</strong></td>
+                <td>2e-4</td>
+                <td>
+                  Step size of updates. Docs defaults: 2e-5 for full fine-tune,
+                  5e-5 for continued pretraining, 5e-6 for GRPO/Preference.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Batch size</strong></td>
+                <td>4</td>
+                <td>Examples per forward/backward pass; multiplies with Grad Accum Steps</td>
+              </tr>
+              <tr>
+                <td><strong>Grad Accum Steps</strong></td>
+                <td>8</td>
+                <td>Accumulates gradients to reach a larger effective batch on small VRAM</td>
+              </tr>
+              <tr>
+                <td><strong>LoRA Rank / Alpha</strong></td>
+                <td>16 / 32</td>
+                <td>Adapter capacity. Bigger rank fits more, uses more memory and can overfit</td>
+              </tr>
+              <tr>
+                <td><strong>Grad Checkpointing</strong></td>
+                <td><code>unsloth</code></td>
+                <td>Memory-saving recompute; Unsloth's custom version is the recommended default</td>
+              </tr>
+              <tr>
+                <td><strong>Assistant completions only</strong></td>
+                <td>On</td>
+                <td>Masks the user prompt; see <a href="#what-model-learns">Trained vs masked tokens</a></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Training and LoRA settings live in <strong>YAML</strong> files with
+            three sections: <code>training</code>, <code>lora</code> and
+            <code>logging</code>. <strong>Save YAML</strong> writes one named
+            <code>{model}_{method}_{dataset}_{timestamp}.yaml</code>, and
+            <strong>Load YAML</strong> reproduces a run; <strong>Reset to
+            defaults</strong> restores the model's pre-filled values. For the
+            20-row lab dataset, keeping the defaults is the point: watch what
+            masking and a LoRA adapter change, not how to squeeze out benchmark
+            points.
+          </p>
+        </section>
+
+        <section id="training-run">
+          <h2>7. A training run's lifecycle</h2>
+          <p class="why">
+            A run is a job on the remote GPU with distinct phases. The UI is an
+            observer and a controller: it shows which phase you are in and lets
+            you save a checkpoint or discard the run.
+          </p>
+          <figure>
+            <svg viewBox="0 0 760 210" role="img" aria-label="Diagram: configure, start, preparation overlay, live training, then complete; stopping offers Stop and Save or Cancel Training.">
+              <defs>
+                <marker id="arrow-run" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--muted)" />
+                </marker>
+              </defs>
+              <rect class="svg-box" x="10" y="35" width="120" height="55" rx="9" />
+              <text class="svg-title" x="70" y="59" text-anchor="middle">Configure</text>
+              <text class="svg-note" x="70" y="77" text-anchor="middle">model + dataset</text>
+
+              <line class="svg-arrow" x1="130" y1="62" x2="160" y2="62" marker-end="url(#arrow-run)" />
+
+              <rect class="svg-box" x="165" y="35" width="125" height="55" rx="9" />
+              <text class="svg-title" x="227" y="59" text-anchor="middle">Start Training</text>
+              <text class="svg-note" x="227" y="77" text-anchor="middle">validates choices</text>
+
+              <line class="svg-arrow" x1="290" y1="62" x2="320" y2="62" marker-end="url(#arrow-run)" />
+
+              <rect class="svg-box" x="325" y="20" width="165" height="85" rx="9" />
+              <text class="svg-title" x="407" y="45" text-anchor="middle">Overlay preview</text>
+              <text class="svg-note" x="407" y="65" text-anchor="middle">download → load</text>
+              <text class="svg-note" x="407" y="82" text-anchor="middle">→ configure → train</text>
+
+              <line class="svg-arrow" x1="490" y1="62" x2="520" y2="62" marker-end="url(#arrow-run)" />
+
+              <rect class="svg-box-accent" x="525" y="20" width="220" height="85" rx="9" />
+              <text class="svg-title" x="635" y="45" text-anchor="middle">Live training</text>
+              <text class="svg-note" x="635" y="65" text-anchor="middle">loss · LR · grad norm · GPU</text>
+              <text class="svg-note" x="635" y="82" text-anchor="middle">overlay hides at first step</text>
+
+              <path class="svg-arrow" d="M 635 105 L 635 135" marker-end="url(#arrow-run)" />
+              <rect class="svg-box" x="525" y="140" width="220" height="55" rx="9" />
+              <text class="svg-title" x="635" y="162" text-anchor="middle">Stopped mid-run</text>
+              <text class="svg-note" x="635" y="180" text-anchor="middle">Stop and Save vs Cancel Training</text>
+
+              <path class="svg-arrow" d="M 410 190 L 410 165 L 520 165" marker-end="url(#arrow-run)" />
+              <rect class="svg-box-accent" x="10" y="140" width="390" height="55" rx="9" />
+              <text class="svg-label" x="205" y="162" text-anchor="middle">Checkpoint on the remote disk</text>
+              <text class="svg-note" x="205" y="180" text-anchor="middle">resume later · export from Export page</text>
+
+              <path class="svg-arrow" d="M 635 35 L 635 12 L 755 12" marker-end="url(#arrow-run)" />
+              <text class="svg-note" x="690" y="8" text-anchor="middle">100% → complete</text>
+            </svg>
+            <figcaption>
+              Live training is only one phase; preparation and stopping are where
+              state is created or thrown away.
+            </figcaption>
+          </figure>
+          <ul>
+            <li>
+              <strong>Pre-flight:</strong> <strong>Start Training</strong> stays
+              disabled until a model and dataset are configured; validation
+              errors appear inline (for example, a text-only model paired with a
+              vision dataset).
+            </li>
+            <li>
+              <strong>Overlay phases:</strong> the overlay shows download/load
+              progress with a status badge: blue for downloading, amber for
+              loading, blue for configuring, green for training. Hide it with the
+              <strong>-</strong> button; training continues.
+            </li>
+            <li>
+              <strong>What to watch:</strong> the status panel shows epoch,
+              progress, loss, LR, grad norm and tokens processed, next to a GPU
+              monitor for utilization, temperature, VRAM and power. Four charts
+              update live: Training Loss, Learning Rate, Gradient Norm and Eval
+              Loss. The gear icon opens chart settings (EMA smoothing, raw vs
+              smoothed, average line, log scale, outlier clipping). Eval Loss
+              stays empty until you choose an evaluation split.
+            </li>
+            <li>
+              <strong>Stopping is a choice:</strong> <strong>Stop</strong> offers
+              <strong>Stop and Save</strong> (writes a checkpoint you can resume
+              from and export), <strong>Cancel Training</strong> (stops without a
+              checkpoint, so you cannot resume), or <strong>Continue
+              Training</strong>.
+            </li>
+            <li>
+              <strong>History is the memory:</strong> completed runs and their
+              configs stay in <strong>History</strong>, and Export can revisit any
+              checkpoint. Checkpoints are kept according to the Schedule settings
+              (Save Steps, Checkpoints to Keep).
+            </li>
+          </ul>
+        </section>
+
+        <section id="chat-compare">
+          <h2>8. Measuring with Compare</h2>
+          <p class="why">
+            A falling loss only says the model fit your 20 rows better. To know
+            whether fine-tuning changed behaviour usefully, run the same unseen
+            prompt through the base model and the fine-tuned model side by side.
+          </p>
+          <p>
+            In Chat, load your fine-tuned model from
+            <strong>On Device &rarr; Trained</strong>. Open the <strong>+</strong>
+            menu and choose <strong>Compare chat</strong> (the Model Arena). Pick
+            a model above each pane, then send one prompt; Studio runs one model
+            and then the other for a fair comparison.
+          </p>
+          <p>
+            Use prompts that are <em>not</em> in <code>train.jsonl</code>, for
+            example "My refund is late" or "The download page is blank". Then
+            read both answers:
+          </p>
+          <ul>
+            <li>
+              <strong>Compare behaviour, not wording.</strong> For this lab the
+              behavior is a one-word label from the four allowed categories.
+            </li>
+            <li>
+              <strong>Clean the comparison.</strong> Turn off web search, tools
+              and deep research in the <strong>+</strong> menu unless the feature
+              you are testing needs them; they add latency and unrelated
+              context.
+            </li>
+            <li>
+              <strong>Settings are per-model.</strong> Run settings (sampling,
+              system prompt, context) can be saved as named setups and reused;
+              inference parameters are auto-prefilled for recent models.
+            </li>
+            <li>
+              <strong>Scope of a demo.</strong> Twenty examples show the
+              mechanism, not a production classifier. Fine-tuning shapes style
+              and task behavior; it is not a reliable way to add new facts.
+            </li>
+          </ul>
+        </section>
+
+        <section id="export">
+          <h2>9. Export and leaving the remote</h2>
+          <p class="why">
+            A trained adapter is not a deployable model until it is converted
+            into the format your runtime wants. And because the files are on the
+            remote machine, "where it is saved" decides how you retrieve it.
+          </p>
+          <p>
+            Open <strong>Export</strong> from <strong>More</strong> in the
+            sidebar. Under <strong>Source</strong> choose
+            <strong>Fine-tuned</strong> for your runs, <strong>Local</strong> for
+            a model on the remote device, or <strong>Hugging Face</strong> for a
+            Hub model. For a fine-tune, pick the run and then the checkpoint to
+            export; later checkpoints usually represent the final model, but you
+            can choose an earlier one if its loss looked better.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Export type</th>
+                <th>What you get</th>
+                <th>When to use</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Merged Model</strong></td>
+                <td>
+                  16-bit model with the LoRA adapter merged into the base weights
+                  (or smaller precisions: FP8, INT8, INT4, MXFP4, NVFP4; most
+                  need an NVIDIA GPU, with portable 8-bit variants available)
+                </td>
+                <td>Standalone model for vLLM or further training</td>
+              </tr>
+              <tr>
+                <td><strong>LoRA Only</strong></td>
+                <td>Only the adapter weights</td>
+                <td>Small artifact; requires the original base model</td>
+              </tr>
+              <tr>
+                <td><strong>GGUF / Llama.cpp</strong></td>
+                <td>
+                  GGUF conversion, with several quantizations selectable at once
+                  (<code>Q4_K_M</code> is recommended); can also export only the
+                  adapter as a GGUF LoRA (not on Mac)
+                </td>
+                <td>Unsloth / llama.cpp / Ollama / LM Studio inference</td>
+              </tr>
+            </tbody>
+          </table>
+          <ul>
+            <li>
+              <strong>Save locally means save on the remote.</strong> The
+              <strong>Save folder</strong> is a path on the remote computer.
+              Exports run in the background, so you can keep chatting or
+              training.
+            </li>
+            <li>
+              <strong>Push to Hub is the bridge home.</strong> Push the exported
+              model to the Hugging Face Hub (needs a write token, or an existing
+              Hugging Face CLI login), then download it on your laptop with
+              your usual Hub tooling.
+            </li>
+            <li>
+              <strong>Conversion runs where Studio runs.</strong> Without a GPU
+              or Apple Silicon, only the LoRA adapter can be exported. You cannot
+              export a 4-bit bitsandbytes model that has no LoRA adapter; decision
+              models export to GGUF only; for gpt-oss use 16-bit or GGUF.
+            </li>
+          </ul>
+          <div class="callout">
+            <strong>Remote workflow summary:</strong> train on the remote GPU
+            &rarr; export a GGUF or merged model on the remote disk &rarr; push
+            to the Hub (or copy from the remote) &rarr; download on your local
+            machine to run it yourself.
+          </div>
+        </section>
+
+        <section id="data-recipes">
+          <h2>10. Data Recipes for documents</h2>
+          <p class="why">
+            Real datasets often start as PDFs, CSVs or notes rather than JSONL.
+            Data Recipes is Studio's visual pipeline for turning those raw files
+            into a dataset the Train page can consume.
+          </p>
+          <p>
+            The recipes page lists saved recipes and guided learning recipes. From
+            there you either <strong>Start Empty</strong> or open a
+            <strong>Learning Recipe</strong>. In the editor you build a graph of
+            blocks, connect them on the canvas, then check and run it.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Block</th>
+                <th>Role in the pipeline</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Source data</strong></td>
+                <td>
+                  Input from Hugging Face datasets, CSV/JSON files, GitHub
+                  repositories, or documents chunked into rows
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Models</strong></td>
+                <td>
+                  A provider connection (Local model loaded in Chat, or an
+                  external OpenAI-compatible endpoint) plus a model preset
+                </td>
+              </tr>
+              <tr>
+                <td><strong>AI generation</strong></td>
+                <td>AI text, image, structured data, code, or scorer blocks</td>
+              </tr>
+              <tr>
+                <td><strong>Generated fields</strong></td>
+                <td>Columns made without an AI model (categories, IDs, dates)</td>
+              </tr>
+              <tr>
+                <td><strong>Formulas</strong></td>
+                <td>Jinja2 transforms that need no model call</td>
+              </tr>
+              <tr>
+                <td><strong>Checks</strong></td>
+                <td>Filter bad rows using Python, SQL, JS/TS, JSON or Markdown checks</td>
+              </tr>
+              <tr>
+                <td><strong>Notes</strong></td>
+                <td>Documentation blocks inside the workflow</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            Blocks that produce data become <strong>references</strong> for later
+            blocks, used with Jinja expressions such as
+            <code>{{ domain }}</code> inside prompts, formulas and validation.
+            The recommended loop is: <strong>Check</strong> to catch
+            configuration issues, <strong>Run &rarr; Test run</strong> to inspect
+            sample rows quickly, refine, then <strong>Run &rarr; Full run</strong>
+            and choose the number of records.
+          </p>
+          <ul>
+            <li>
+              A full run saves the dataset on the <strong>remote</strong>
+              computer; it then appears in the local dataset picker on the Train
+              page, ready for fine-tuning.
+            </li>
+            <li>
+              Recipes are also stored on the remote computer, so you can reopen
+              them from any browser; they can be imported and exported to share.
+            </li>
+            <li>
+              If a block uses a <strong>Local model</strong> provider, load that
+              model in Chat before clicking <strong>Run</strong>; no address or
+              API key is needed. Use an <strong>External endpoint</strong> for
+              hosted providers, vLLM, llama.cpp or another OpenAI-compatible API.
+            </li>
+          </ul>
+        </section>
+
+        <section id="pitfalls">
+          <h2>Common pitfalls</h2>
+          <ul>
+            <li>
+              <strong>"My browser is downloading/running the model."</strong>
+              No. The browser displays state served by the remote machine.
+              Uploads, model caches, VRAM and exported files all live there.
+            </li>
+            <li>
+              <strong>"Closing the tab stops training."</strong> The job is
+              server-side. Hiding the overlay keeps it running, and progress can
+              be watched from another device; reopen <strong>Current Run</strong>
+              or <strong>History</strong>.
+            </li>
+            <li>
+              <strong>"Cancel Training and Stop and Save are the same."</strong>
+              They are not. <strong>Stop and Save</strong> writes a resumable,
+              exportable checkpoint; <strong>Cancel Training</strong> leaves no
+              checkpoint to resume.
+            </li>
+            <li>
+              <strong>"The quantization list is cosmetic."</strong> Each GGUF
+              variant is a different size/quality trade-off against the remote
+              GPU's VRAM. Pick the recommended variant only when it fits.
+            </li>
+            <li>
+              <strong>"The model is learning my question too."</strong> Check
+              <strong>Preview tokens</strong>. With
+              <strong>Assistant completions only</strong> on, only assistant
+              spans should be Trained. If everything is trained, the chat
+              template markers were not detected rather than masking being
+              useless.
+            </li>
+            <li>
+              <strong>"Eval Loss is broken."</strong> It stays empty until an
+              evaluation split is chosen in the dataset settings.
+            </li>
+            <li>
+              <strong>"Export saved it on my laptop."</strong> The
+              <strong>Save folder</strong> is on the remote machine. Use
+              <strong>Push to Hub</strong> (then download locally) or copy from
+              the remote machine.
+            </li>
+            <li>
+              <strong>"A falling loss proves the fine-tune is good."</strong>
+              Loss measures fit on your data. Use Compare on prompts that are not
+              in the training file to judge behavior.
+            </li>
+          </ul>
+        </section>
+
+        <section id="takeaways">
+          <h2>Key Takeaways</h2>
+          <p>
+            The remote computer owns every resource and artifact: the browser is
+            a control surface, so models, VRAM, datasets, checkpoints and export
+            paths are all on the other side of the connection. The Training flow
+            is a chain of data choices — a conversation-shaped file whose
+            assistant tokens are trained, a LoRA/QLoRA adapter trained on top of
+            a frozen base, and defaults that follow the chosen model. Finally,
+            measurement and delivery close the loop: Compare the tuned model
+            against the base on unseen prompts, then export the artifact you
+            actually need and move it off the remote machine through the Hub or
+            the remote filesystem.
+          </p>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var btn = document.getElementById("theme-toggle");
+        var mq = window.matchMedia("(prefers-color-scheme: dark)");
+
+        function currentTheme() {
+          return (
+            root.getAttribute("data-theme") || (mq.matches ? "dark" : "light")
+          );
+        }
+
+        function updateButton() {
+          btn.textContent =
+            currentTheme() === "dark" ? "Light theme" : "Dark theme";
+        }
+
+        updateButton();
+
+        btn.addEventListener("click", function () {
+          var next = currentTheme() === "dark" ? "light" : "dark";
+          root.setAttribute("data-theme", next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch (e) {}
+          updateButton();
+        });
+
+        if (mq.addEventListener) {
+          mq.addEventListener("change", function () {
+            if (!root.getAttribute("data-theme")) updateButton();
+          });
+        }
+
+        document.querySelectorAll("pre").forEach(function (pre) {
+          var wrap = document.createElement("div");
+          wrap.className = "codewrap";
+          pre.parentNode.insertBefore(wrap, pre);
+          wrap.appendChild(pre);
+
+          var copy = document.createElement("button");
+          copy.type = "button";
+          copy.className = "copy-btn";
+          copy.textContent = "Copy";
+          wrap.appendChild(copy);
+
+          copy.addEventListener("click", function () {
+            var code = pre.querySelector("code");
+            var text = (code || pre).innerText;
+
+            function done(label) {
+              copy.textContent = label;
+              setTimeout(function () {
+                copy.textContent = "Copy";
+              }, 1600);
+            }
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(
+                function () {
+                  done("Copied");
+                },
+                function () {
+                  selectAndCopy(code || pre);
+                }
+              );
+            } else {
+              selectAndCopy(code || pre);
+            }
+
+            function selectAndCopy(node) {
+              var range = document.createRange();
+              range.selectNodeContents(node);
+              var sel = window.getSelection();
+              sel.removeAllRanges();
+              sel.addRange(range);
+              try {
+                if (document.execCommand("copy")) {
+                  done("Copied");
+                } else {
+                  done("Select + copy");
+                }
+              } catch (e) {
+                done("Select + copy");
+              }
+            }
+          });
+        });
+      })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/prism.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-python.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-bash.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-json.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/components/prism-yaml.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/prismjs@1/plugins/keep-markup/prism-keep-markup.min.js"></script>
+  </body>
+</html>
